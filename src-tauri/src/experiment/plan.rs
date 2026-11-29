@@ -10,6 +10,8 @@
 //! O embaralhamento usa um gerador próprio ([`Rng`], SplitMix64), para a mesma
 //! semente dar a mesma ordem em qualquer máquina e versão.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::questions::{Lang, QuestionSet};
@@ -87,6 +89,41 @@ pub fn units(design: &Design<'_>) -> Vec<Unit> {
     ordered
 }
 
+/// Só os testes de `keys` (`--units`, `--redo-asked`), na ordem do plano: a
+/// mesma semente dá a mesma ordem entre os escolhidos. Chave fora do plano ou
+/// repetida é erro.
+pub fn select(units: Vec<Unit>, keys: &[String]) -> Result<Vec<Unit>, String> {
+    let mut wanted: HashSet<&str> = HashSet::new();
+    let mut repeated = Vec::new();
+    for key in keys {
+        if !wanted.insert(key.as_str()) {
+            repeated.push(key.as_str());
+        }
+    }
+    if !repeated.is_empty() {
+        return Err(format!("teste escolhido mais de uma vez: {}", sample(&repeated)));
+    }
+    let planned: HashSet<String> = units.iter().map(Unit::key).collect();
+    let unknown: Vec<&str> = keys.iter().map(String::as_str).filter(|key| !planned.contains(*key)).collect();
+    if !unknown.is_empty() {
+        return Err(format!(
+            "{} teste(s) escolhido(s) fora do plano deste conjunto e ambiente (pergunta, paradigma, idioma, modelo ou repetição): {}",
+            unknown.len(),
+            sample(&unknown)
+        ));
+    }
+    Ok(units.into_iter().filter(|unit| wanted.contains(unit.key().as_str())).collect())
+}
+
+/// Os primeiros itens de uma lista longa, para a mensagem de erro.
+fn sample(items: &[&str]) -> String {
+    let shown: Vec<&str> = items.iter().take(5).copied().collect();
+    match items.len() > shown.len() {
+        true => format!("{}, … (+{})", shown.join(", "), items.len() - shown.len()),
+        false => shown.join(", "),
+    }
+}
+
 /// SplitMix64: pequeno, sem dependência e com a sequência fixa para sempre.
 struct Rng(u64);
 
@@ -114,8 +151,6 @@ impl Rng {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
     use super::*;
     use crate::experiment::questions;
 
@@ -207,6 +242,23 @@ mod tests {
         let units = units(&design);
         assert_eq!(units.len(), 4);
         assert!(units.iter().all(|unit| unit.question_id == "q2" || unit.question_id == "sem"));
+    }
+
+    #[test]
+    fn select_keeps_the_order_of_the_plan() {
+        let questions = set();
+        let paradigms = ["postgres".to_string()];
+        let models = ["a".to_string(), "b".to_string()];
+        let all = units(&design(&questions, &paradigms, &models, 42));
+        // Escolhidos fora de ordem: voltam na ordem do plano completo
+        let keys: Vec<String> = [&all[9], &all[2], &all[5]].iter().map(|unit| unit.key()).collect();
+        let chosen = select(all.clone(), &keys).unwrap();
+        assert_eq!(chosen, [all[2].clone(), all[5].clone(), all[9].clone()]);
+
+        let unknown = select(all.clone(), &["q1|postgres|pt|c|r1".to_string()]).unwrap_err();
+        assert!(unknown.contains("fora do plano") && unknown.contains("q1|postgres|pt|c|r1"), "{unknown}");
+        let repeated = select(all.clone(), &[keys[0].clone(), keys[0].clone()]).unwrap_err();
+        assert!(repeated.contains("mais de uma vez"), "{repeated}");
     }
 
     /// A sequência do gerador não pode mudar: mudaria a ordem de rodadas

@@ -85,6 +85,20 @@ pub struct Manifest {
     pub row_limit: i64,
     /// `--only`: as perguntas a que a rodada foi restrita (vazio = todas)
     pub only: Vec<String>,
+    /// A rodada foi restrita a testes escolhidos (`--units`, `--redo-asked`):
+    /// `order` são eles, na ordem do plano completo
+    #[serde(default)]
+    pub selected_units: bool,
+    /// A rodada de que estes testes foram refeitos (`--redo-asked`)
+    #[serde(default)]
+    pub redo_of: Option<String>,
+    /// As dicas da política `hint`: versão, SHA-256 e o arquivo como foi lido
+    #[serde(default)]
+    pub hints_version: Option<String>,
+    #[serde(default)]
+    pub hints_sha256: Option<String>,
+    #[serde(default)]
+    pub hints_toml: Option<String>,
     pub questions_version: Option<String>,
     pub questions_sha256: String,
     /// O conjunto de perguntas e o ambiente como foram lidos (o ambiente não

@@ -26,6 +26,7 @@ mod catalog;
 mod compare;
 mod config;
 mod editor;
+mod hints;
 mod lab;
 mod plan;
 mod questions;
@@ -50,7 +51,8 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-use self::config::Environment;
+use self::config::{AskUser, Environment};
+use self::hints::Hints;
 use self::lab::{ApiSession, Databases, Lab, Session};
 use self::plan::{Design, Unit};
 use self::questions::{db_type, Problem, QuestionSet};
@@ -78,11 +80,22 @@ Executor de rodadas do experimento (TCC)
                                           o banco do Redis de cada conjunto
   run     [--only id,id] [--dry-run]      roda a bateria (pede confirmação no terminal);
           [--accept-consent]              --dry-run só informa quantos testes rodariam
+          [--units ARQ]                   só os testes de ARQ, uma chave por linha
+                                          (pergunta|paradigma|idioma|modelo|rN)
+          [--redo-asked PASTA_DA_RODADA]  só os testes daquela rodada em que o assistente
+                                          perguntou ao usuário, nas perguntas com gabarito
+                                          (o cenário B); a mesma semente e ordem do plano
+          [--ask-user clarify|reply|hint] a política de pergunta ao usuário no lugar da do
+                                          ambiente; hint responde com a dica da pergunta
+          [--hints ARQ]                   as dicas da política hint
+                                          (padrão: experiment/dicas.toml)
   resume  PASTA_DA_RODADA                 continua de onde parou, sem repetir
           [--redo-failed] [--dry-run]     --redo-failed refaz os turnos que falharam
           [--allow-version-change]        aceita app ou prompt diferente do início
   report  PASTA_DA_RODADA                 regrava results.csv, summary.csv e review.csv
-  demo    [--delay-ms N] [--concurrency N]  rodada simulada, sem rede nem cota
+  demo    [--delay-ms N] [--concurrency N]  rodada simulada, sem rede nem cota; aceita
+          [--redo-asked PASTA] [--ask-user hint]  --redo-asked e --ask-user como o run
+                                          (dicas da demonstração, sem --hints)
 
   --questions ARQ   o conjunto de perguntas  (padrão: experiment/perguntas.toml)
   --env ARQ         o ambiente               (padrão: experiment/ambiente.toml)
@@ -132,8 +145,20 @@ struct Cli {
 }
 
 impl Cli {
-    const VALUED: [&'static str; 8] =
-        ["--questions", "--env", "--only", "--runs", "--port", "--delay-ms", "--concurrency", "--datasets"];
+    const VALUED: [&'static str; 12] = [
+        "--questions",
+        "--env",
+        "--only",
+        "--runs",
+        "--port",
+        "--delay-ms",
+        "--concurrency",
+        "--datasets",
+        "--units",
+        "--redo-asked",
+        "--ask-user",
+        "--hints",
+    ];
     const FLAGS: [&'static str; 6] =
         ["--dry-run", "--accept-consent", "--redo-failed", "--allow-version-change", "--read-only", "--no-env"];
 
@@ -379,6 +404,21 @@ fn check(cli: &Cli) -> Result<(), String> {
     })
 }
 
+/// O que escolhe os testes e a política de uma rodada, além dos arquivos.
+#[derive(Debug, Default, Clone)]
+struct Choice {
+    /// `--only`: só estas perguntas, com todas as condições delas
+    only: Vec<String>,
+    /// `--units`, `--redo-asked`: só estes testes, pela chave; vazio = todos
+    units: Vec<String>,
+    /// `--ask-user`: a política no lugar da do ambiente
+    ask_user: Option<AskUser>,
+    /// O arquivo de dicas, para a política `hint`
+    hints_toml: Option<String>,
+    /// A rodada de que os testes são refeitos (`--redo-asked`)
+    redo_of: Option<String>,
+}
+
 /// O que uma rodada precisa, lido dos arquivos (ou do manifesto, na retomada).
 struct Inputs {
     questions: QuestionSet,
@@ -386,36 +426,133 @@ struct Inputs {
     environment_toml: String,
     only: Vec<String>,
     units: Vec<Unit>,
+    /// A rodada foi restrita a testes escolhidos (`--units`, `--redo-asked`)
+    selected: bool,
+    redo_of: Option<String>,
+    hints: Option<Hints>,
+    /// As perguntas cujos gabaritos a rodada executa (vazio = todas)
+    gold_only: Vec<String>,
 }
 
 impl Inputs {
+    #[cfg(test)]
     fn new(questions_toml: &str, environment_toml: &str, only: Vec<String>) -> Result<Self, String> {
+        Self::with(questions_toml, environment_toml, Choice { only, ..Choice::default() })
+    }
+
+    fn with(questions_toml: &str, environment_toml: &str, choice: Choice) -> Result<Self, String> {
         let questions = load_questions(questions_toml)?;
-        let environment = config::load(environment_toml)?;
+        let mut environment = config::load(environment_toml)?;
+        let Choice {
+            only,
+            units: keys,
+            ask_user,
+            hints_toml,
+            redo_of,
+        } = choice;
+        if let Some(policy) = ask_user {
+            environment.run.ask_user = policy;
+        }
+        let run = &environment.run;
+        if run.ask_user == AskUser::Reply && run.ask_user_reply.is_none() {
+            return Err("a política reply precisa de `ask_user_reply` em [run] do ambiente".into());
+        }
         for id in &only {
             if questions.get(id).is_none() {
                 return Err(format!("--only: a pergunta `{id}` não existe"));
             }
         }
-        let units = plan::units(&Design {
+        if !only.is_empty() && !keys.is_empty() {
+            return Err("escolha por pergunta (--only) ou por teste (--units, --redo-asked), não os dois".into());
+        }
+
+        // O plano completo e, dele, os escolhidos: a ordem entre eles é a do
+        // plano com a mesma semente
+        let mut units = plan::units(&Design {
             questions: &questions,
             only: &only,
             paradigms: &environment.paradigms(),
-            languages: &environment.run.languages,
+            languages: &run.languages,
             models: &environment.api.models,
-            repetitions: environment.run.repetitions,
-            seed: environment.run.seed,
+            repetitions: run.repetitions,
+            seed: run.seed,
         });
+        let selected = !keys.is_empty();
+        if selected {
+            units = plan::select(units, &keys)?;
+        }
         if units.is_empty() {
             return Err("nenhum teste a rodar: as perguntas não têm gabarito para os bancos do ambiente".into());
         }
+
+        // A política `hint` só começa com a dica de cada teste com gabarito
+        let hints = match (run.ask_user, hints_toml) {
+            (AskUser::Hint, Some(source)) => Some(hints::load(&source)?),
+            (AskUser::Hint, None) => return Err("a política hint precisa do arquivo de dicas (--hints)".into()),
+            _ => None,
+        };
+        if let Some(hints) = &hints {
+            let missing: Vec<String> = units
+                .iter()
+                .filter(|unit| questions.get(&unit.question_id).is_some_and(|question| !question.unanswerable))
+                .filter(|unit| hints.text(&unit.question_id, &unit.paradigm, unit.language).is_none())
+                .map(Unit::key)
+                .collect();
+            if !missing.is_empty() {
+                let shown: Vec<&str> = missing.iter().take(5).map(String::as_str).collect();
+                return Err(format!(
+                    "{} teste(s) sem dica para o paradigma (política hint): {}{}",
+                    missing.len(),
+                    shown.join(", "),
+                    if missing.len() > shown.len() { ", …" } else { "" }
+                ));
+            }
+        }
+
+        // Só os gabaritos das perguntas que rodam
+        let gold_only = match selected {
+            true => questions
+                .questions
+                .iter()
+                .filter(|question| units.iter().any(|unit| unit.question_id == question.id))
+                .map(|question| question.id.clone())
+                .collect(),
+            false => only.clone(),
+        };
         Ok(Self {
             questions,
             environment,
             environment_toml: environment_toml.to_string(),
             only,
             units,
+            selected,
+            redo_of,
+            hints,
+            gold_only,
         })
+    }
+
+    /// A política de pergunta ao usuário, numa linha.
+    fn policy(&self) -> String {
+        let policy = match self.environment.run.ask_user {
+            AskUser::Clarify => "clarify (ninguém responde)",
+            AskUser::Reply => "reply (texto fixo)",
+            AskUser::Hint => "hint (a dica da pergunta)",
+        };
+        match &self.hints {
+            Some(hints) => {
+                let origins: Vec<String> =
+                    hints.mongodb_origins().iter().map(|(origin, count)| format!("{count} de {origin}")).collect();
+                format!(
+                    "Pergunta ao usuário: {policy}; {} dica(s), versão {}, sha256 {}; as do MongoDB: {}",
+                    hints.len(),
+                    hints.version.as_deref().unwrap_or("?"),
+                    &hints.sha256[..12],
+                    if origins.is_empty() { "nenhuma".to_string() } else { origins.join(", ") }
+                )
+            }
+            None => format!("Pergunta ao usuário: {policy}"),
+        }
     }
 
     /// Quantos testes, por paradigma, modelo e idioma.
@@ -446,9 +583,117 @@ impl Inputs {
     }
 }
 
+/// A escolha da linha de comando: `--only`, `--units`, `--ask-user` e o
+/// arquivo de dicas (`--hints`, ou `default_hints`, ou `experiment/dicas.toml`),
+/// lido só quando a política é `hint`.
+fn choice(cli: &Cli, environment_toml: &str, default_hints: Option<&str>) -> Result<Choice, String> {
+    let ask_user = match cli.option("--ask-user") {
+        Some("clarify") => Some(AskUser::Clarify),
+        Some("reply") => Some(AskUser::Reply),
+        Some("hint") => Some(AskUser::Hint),
+        Some(other) => return Err(format!("--ask-user: use clarify, reply ou hint (não `{other}`)")),
+        None => None,
+    };
+    let policy = match ask_user {
+        Some(policy) => policy,
+        None => config::load(environment_toml)?.run.ask_user,
+    };
+    let hints_toml = match (policy, cli.option("--hints"), default_hints) {
+        (AskUser::Hint, Some(path), _) => Some(read_file(Path::new(path))?),
+        (AskUser::Hint, None, Some(source)) => Some(source.to_string()),
+        (AskUser::Hint, None, None) => Some(read_file(&home().join("dicas.toml"))?),
+        (_, Some(_), _) => return Err("--hints só vale com a política hint (--ask-user hint)".into()),
+        _ => None,
+    };
+    let units = match cli.option("--units") {
+        Some(path) => unit_keys(&read_file(Path::new(path))?),
+        None => Vec::new(),
+    };
+    Ok(Choice {
+        only: only(cli),
+        units,
+        ask_user,
+        hints_toml,
+        redo_of: None,
+    })
+}
+
+/// As chaves de um arquivo `--units`: uma por linha; linha vazia e `#` não contam.
+fn unit_keys(source: &str) -> Vec<String> {
+    source
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Os testes de uma rodada em que o assistente perguntou ao usuário, nas
+/// perguntas com gabarito (as sem resposta não têm dica). Com as dicas, os
+/// que não têm dica para o seu paradigma ficam de fora (devolvidos à parte).
+fn asked_units(records: &[UnitRecord], hints: Option<&Hints>) -> (Vec<String>, Vec<String>) {
+    let asked = records.iter().filter(|record| !record.asked_user.is_empty() && !record.unanswerable);
+    let (with_hint, without): (Vec<&UnitRecord>, Vec<&UnitRecord>) = asked.partition(|record| {
+        hints.is_none_or(|hints| hints.text(&record.unit.question_id, &record.unit.paradigm, record.unit.language).is_some())
+    });
+    let keys = |records: Vec<&UnitRecord>| records.into_iter().map(|record| record.key.clone()).collect();
+    (keys(with_hint), keys(without))
+}
+
+/// `--redo-asked PASTA`: escolhe os testes daquela rodada em que o assistente
+/// perguntou ao usuário. A rodada precisa ser do mesmo conjunto de perguntas e
+/// da mesma semente, para os testes serem os mesmos e virem na mesma ordem.
+fn redo_asked(cli: &Cli, questions_toml: &str, environment_toml: &str, choice: &mut Choice) -> Result<(), String> {
+    let Some(path) = cli.option("--redo-asked") else {
+        return Ok(());
+    };
+    if !choice.units.is_empty() {
+        return Err("use --units ou --redo-asked, não os dois".into());
+    }
+    let dir = RunDir::open(Path::new(path)).map_err(text)?;
+    let previous = dir.manifest().map_err(text)?;
+    let questions = load_questions(questions_toml)?;
+    let environment = config::load(environment_toml)?;
+    if previous.questions_sha256 != questions.sha256 {
+        return Err(format!(
+            "--redo-asked: a rodada {} usou outro conjunto de perguntas (sha256 diferente): rode com o mesmo --questions",
+            previous.run_id
+        ));
+    }
+    if previous.seed != environment.run.seed {
+        return Err(format!("--redo-asked: a rodada {} usou a semente {}, o ambiente tem {}", previous.run_id, previous.seed, environment.run.seed));
+    }
+    let hints = choice.hints_toml.as_deref().map(hints::load).transpose()?;
+    let (keys, without_hint) = asked_units(&dir.units().map_err(text)?, hints.as_ref());
+    println!(
+        "Rodada {}: {} teste(s) em que o assistente perguntou ao usuário, nas perguntas com gabarito.",
+        previous.run_id,
+        keys.len() + without_hint.len()
+    );
+    if !without_hint.is_empty() {
+        println!("{} sem dica para o paradigma ficam de fora (o benchmark não dá dica):", without_hint.len());
+        for key in &without_hint {
+            println!("  {key}");
+        }
+    }
+    if hints.is_none() {
+        println!("aviso: a política não é hint; os testes são refeitos sem a dica (--ask-user hint para o cenário B).");
+    }
+    if keys.is_empty() {
+        return Err("--redo-asked: nenhum teste a refazer".into());
+    }
+    choice.units = keys;
+    choice.redo_of = Some(previous.run_id);
+    Ok(())
+}
+
 /// `run`: uma rodada nova.
 fn run(cli: &Cli) -> Result<(), String> {
-    let inputs = Inputs::new(&read_file(&cli.questions())?, &read_file(&cli.environment())?, only(cli))?;
+    let (questions_toml, environment_toml) = (read_file(&cli.questions())?, read_file(&cli.environment())?);
+    let mut choice = choice(cli, &environment_toml, None)?;
+    redo_asked(cli, &questions_toml, &environment_toml, &mut choice)?;
+    let inputs = Inputs::with(&questions_toml, &environment_toml, choice)?;
+    println!("{}", inputs.policy());
     println!("{}", inputs.describe(&inputs.units.iter().collect::<Vec<_>>()));
     if cli.flag("--dry-run") {
         println!("--dry-run: nada foi executado.");
@@ -475,7 +720,15 @@ fn run(cli: &Cli) -> Result<(), String> {
 fn resume(cli: &Cli) -> Result<(), String> {
     let dir = RunDir::open(cli.target()?).map_err(text)?;
     let mut manifest = dir.manifest().map_err(text)?;
-    let inputs = Inputs::new(&manifest.questions_toml, &manifest.environment_toml, manifest.only.clone())?;
+    // A escolha e a política que a rodada gravou no começo
+    let choice = Choice {
+        only: manifest.only.clone(),
+        units: if manifest.selected_units { manifest.order.clone() } else { Vec::new() },
+        ask_user: Some(manifest.ask_user),
+        hints_toml: manifest.hints_toml.clone(),
+        redo_of: manifest.redo_of.clone(),
+    };
+    let inputs = Inputs::with(&manifest.questions_toml, &manifest.environment_toml, choice)?;
     if inputs.units.iter().map(Unit::key).collect::<Vec<_>>() != manifest.order {
         return Err("o plano desta versão não é o que a rodada gravou: retome com a versão que a iniciou".into());
     }
@@ -538,8 +791,15 @@ fn demo(cli: &Cli) -> Result<(), String> {
 
     let database = std::path::absolute(dir.path().join("demo.sqlite")).map_err(text)?;
     sim::create_demo_database(&database)?;
-    let inputs = Inputs::new(sim::DEMO_QUESTIONS, &sim::demo_environment(&database, concurrency.max(1)), Vec::new())?;
-    println!("Rodada simulada (sem rede).\n{}", inputs.describe(&inputs.units.iter().collect::<Vec<_>>()));
+    let environment_toml = sim::demo_environment(&database, concurrency.max(1));
+    let mut choice = choice(cli, &environment_toml, Some(sim::DEMO_HINTS))?;
+    redo_asked(cli, sim::DEMO_QUESTIONS, &environment_toml, &mut choice)?;
+    let inputs = Inputs::with(sim::DEMO_QUESTIONS, &environment_toml, choice)?;
+    println!(
+        "Rodada simulada (sem rede).\n{}\n{}",
+        inputs.policy(),
+        inputs.describe(&inputs.units.iter().collect::<Vec<_>>())
+    );
 
     runtime()?.block_on(async {
         let (databases, gold) = prepare_databases(&inputs).await?;
@@ -558,8 +818,8 @@ fn demo_session(questions: &QuestionSet, delay: Duration) -> SimSession {
 
 /// Conecta nos bancos e executa os gabaritos (a validação prévia inteira).
 async fn prepare_databases(inputs: &Inputs) -> Result<(Databases, Vec<GoldResult>), String> {
-    let databases = Databases::connect(&inputs.environment, &inputs.questions, &inputs.only, true, &env_var).await?;
-    let (gold, warnings) = lab::run_gold(&inputs.questions, &inputs.only, &databases, inputs.environment.run.row_limit)
+    let databases = Databases::connect(&inputs.environment, &inputs.questions, &inputs.gold_only, true, &env_var).await?;
+    let (gold, warnings) = lab::run_gold(&inputs.questions, &inputs.gold_only, &databases, inputs.environment.run.row_limit)
         .await
         .map_err(|problems| problems_text("os gabaritos têm problemas", &problems))?;
     for warning in &warnings {
@@ -684,6 +944,11 @@ fn manifest(run_id: &str, inputs: &Inputs, models: Vec<AssistantModel>, api_url:
         mongo_sample_values: run.mongo_sample_values,
         row_limit: run.row_limit,
         only: inputs.only.clone(),
+        selected_units: inputs.selected,
+        redo_of: inputs.redo_of.clone(),
+        hints_version: inputs.hints.as_ref().and_then(|hints| hints.version.clone()),
+        hints_sha256: inputs.hints.as_ref().map(|hints| hints.sha256.clone()),
+        hints_toml: inputs.hints.as_ref().map(|hints| hints.source.clone()),
         questions_version: inputs.questions.version.clone(),
         questions_sha256: inputs.questions.sha256.clone(),
         questions_toml: inputs.questions.source.clone(),
@@ -742,6 +1007,7 @@ async fn drive(
         gold,
         run: &inputs.environment.run,
         run_id: &manifest.run_id,
+        hints: inputs.hints.as_ref(),
     };
     let run = &inputs.environment.run;
     let options = Options {
@@ -875,6 +1141,13 @@ mod cli_tests {
         let cli = parse("resume runs/x --redo-failed --verbose").unwrap();
         assert_eq!((cli.target().unwrap(), cli.verbose), (Path::new("runs/x"), true));
         assert_eq!(parse("serve --port 9000").unwrap().number("--port", DEFAULT_PORT), Ok(9000));
+
+        // O cenário B: os testes que perguntaram, respondidos com a dica
+        let cli = parse("run --redo-asked runs/a --ask-user hint --hints d.toml --units u.txt --dry-run").unwrap();
+        assert_eq!((cli.option("--redo-asked"), cli.option("--ask-user")), (Some("runs/a"), Some("hint")));
+        assert_eq!((cli.option("--hints"), cli.option("--units")), (Some("d.toml"), Some("u.txt")));
+        let wrong = parse("run --ask-user talvez").unwrap();
+        assert!(choice(&wrong, "", None).unwrap_err().contains("clarify, reply ou hint"));
 
         assert!(parse("run --questions").unwrap_err().contains("precisa de um valor"));
         assert!(parse("run --yes").unwrap_err().contains("opção desconhecida"));

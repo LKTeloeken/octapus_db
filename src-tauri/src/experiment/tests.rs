@@ -13,7 +13,7 @@ use super::record::{GoldResult, UnitRecord};
 use super::round::{self, Options};
 use super::sim::{self, Reply, Script, SimSession};
 use super::store::{Live, RoundStatus, RunDir};
-use super::{report, Inputs};
+use super::{asked_units, hints, report, unit_keys, Choice, Inputs};
 use crate::assistant::failure::FailureClass;
 use crate::assistant::output::OutputKind;
 use crate::assistant::CancelFlag;
@@ -30,6 +30,11 @@ struct Bench {
 
 impl Bench {
     async fn new(name: &str, environment_extra: &str, only: &[&str]) -> Self {
+        let only = only.iter().map(|id| id.to_string()).collect();
+        Self::with(name, environment_extra, Choice { only, ..Choice::default() }).await
+    }
+
+    async fn with(name: &str, environment_extra: &str, choice: Choice) -> Self {
         let path = std::env::temp_dir().join(format!("octapus-experiment-flow-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         let dir = RunDir::create(&path).unwrap();
@@ -38,10 +43,9 @@ impl Bench {
         sim::create_demo_database(&database).unwrap();
 
         let environment = sim::demo_environment(&database, 1).replace("seed = 7\n", &format!("seed = 7\n{environment_extra}"));
-        let only = only.iter().map(|id| id.to_string()).collect();
-        let inputs = Inputs::new(sim::DEMO_QUESTIONS, &environment, only).unwrap();
-        let databases = Databases::connect(&inputs.environment, &inputs.questions, &inputs.only, true, &|_| None).await.unwrap();
-        let (gold, warnings) = run_gold(&inputs.questions, &inputs.only, &databases, inputs.environment.run.row_limit)
+        let inputs = Inputs::with(sim::DEMO_QUESTIONS, &environment, choice).unwrap();
+        let databases = Databases::connect(&inputs.environment, &inputs.questions, &inputs.gold_only, true, &|_| None).await.unwrap();
+        let (gold, warnings) = run_gold(&inputs.questions, &inputs.gold_only, &databases, inputs.environment.run.row_limit)
             .await
             .unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -67,6 +71,7 @@ impl Bench {
             gold: &self.gold,
             run: &self.inputs.environment.run,
             run_id: "fluxo",
+            hints: self.inputs.hints.as_ref(),
         };
         let options = Options {
             pause: std::time::Duration::ZERO,
@@ -243,6 +248,132 @@ async fn ask_user_can_be_answered_with_a_fixed_reply() {
     assert!(replies.contains(&"Use o bom senso.".to_string()) && replies.contains(&"Use your judgment.".to_string()));
 }
 
+/// Política `hint` (cenário B): a dica da pergunta, no idioma do teste,
+/// responde cada pergunta do turno; o teste roda só entre os escolhidos.
+#[tokio::test]
+async fn ask_user_can_be_answered_with_the_question_hint() {
+    let keys = vec!["ticket_medio|sqlite|pt|sim-b|r1".to_string(), "ticket_medio|sqlite|en|sim-a|r1".to_string()];
+    let choice = Choice {
+        units: keys.clone(),
+        ask_user: Some(AskUser::Hint),
+        hints_toml: Some(sim::DEMO_HINTS.to_string()),
+        ..Choice::default()
+    };
+    let bench = Bench::with("ask-hint", "", choice).await;
+    assert_eq!(bench.inputs.units.iter().map(|unit| unit.key()).collect::<HashSet<_>>(), keys.iter().cloned().collect());
+    assert_eq!((bench.inputs.gold_only.as_slice(), bench.gold.len()), (["ticket_medio".to_string()].as_slice(), 1));
+    // Pergunta duas vezes (o limite do app) e depois acerta
+    let session = bench.session(Box::new(|_, _, _| {
+        vec![
+            Reply::AskUser("Quais status contam como pago?".into()),
+            Reply::AskUser("E os pendentes?".into()),
+            Reply::Query("SELECT round(avg(total), 2) FROM orders WHERE status = 'paid'".into()),
+        ]
+    }));
+    let outcome = bench.round(&session, None).await;
+    assert_eq!((outcome.status, outcome.done), (RoundStatus::Finished, 2));
+
+    let records = bench.dir.units().unwrap();
+    for (model, language, hint) in [
+        ("sim-b", "pt", "Pedidos pagos correspondem a status = 'paid'"),
+        ("sim-a", "en", "Paid orders refer to status = 'paid'"),
+    ] {
+        let answered = find(&records, "ticket_medio", model, language);
+        assert_eq!(answered.status, "answered");
+        assert!(answered.correct_final);
+        assert_eq!(answered.asked_user.len(), 2);
+        for asked in &answered.asked_user {
+            assert_eq!((asked.policy, asked.reply.as_deref()), (AskUser::Hint, Some(hint)));
+        }
+    }
+    let replies: Vec<String> = session.requests.lock().iter().filter_map(|request| request.context.user_reply.clone()).collect();
+    assert_eq!(replies.len(), 4, "as duas perguntas de cada teste receberam a dica");
+}
+
+/// Sem resposta possível não tem dica: a política `hint` deixa sem resposta.
+#[tokio::test]
+async fn hint_policy_leaves_unanswerable_questions_unanswered() {
+    let choice = Choice {
+        only: vec!["cor_preferida".to_string()],
+        ask_user: Some(AskUser::Hint),
+        hints_toml: Some(sim::DEMO_HINTS.to_string()),
+        ..Choice::default()
+    };
+    let bench = Bench::with("hint-unanswerable", "", choice).await;
+    let session = bench.session(sim::demo_script());
+    bench.round(&session, None).await;
+    let asked = find(&bench.dir.units().unwrap(), "cor_preferida", "sim-b", "pt").clone();
+    assert_eq!((asked.status.as_str(), asked.correct_final), ("clarification", true));
+    assert_eq!((asked.asked_user[0].policy, asked.asked_user[0].reply.as_deref()), (AskUser::Hint, None));
+}
+
+/// A escolha por teste e a política `hint` conferem tudo antes de começar.
+#[test]
+fn choosing_units_and_hints_is_checked_up_front() {
+    let environment = sim::demo_environment(std::path::Path::new("/tmp/nao-abre.sqlite"), 1);
+    let inputs = |choice: Choice| Inputs::with(sim::DEMO_QUESTIONS, &environment, choice);
+    let all = inputs(Choice::default()).unwrap();
+    assert!(!all.selected && all.hints.is_none());
+
+    // Os escolhidos saem na ordem do plano completo, e só os gabaritos deles rodam
+    let keys: Vec<String> = [&all.units[20], &all.units[3]].iter().map(|unit| unit.key()).collect();
+    let chosen = inputs(Choice { units: keys.clone(), ..Choice::default() }).unwrap();
+    assert!(chosen.selected);
+    assert_eq!(chosen.units, [all.units[3].clone(), all.units[20].clone()]);
+    let mut questions: Vec<&str> = chosen.units.iter().map(|unit| unit.question_id.as_str()).collect();
+    questions.dedup();
+    assert_eq!(chosen.gold_only.len(), questions.iter().collect::<HashSet<_>>().len());
+
+    let error = |choice: Choice| inputs(choice).err().unwrap();
+    assert!(error(Choice { units: vec!["x|sqlite|pt|sim-a|r1".into()], ..Choice::default() }).contains("fora do plano"));
+    assert!(error(Choice { units: keys.clone(), only: vec!["total_clientes".into()], ..Choice::default() }).contains("não os dois"));
+    assert!(error(Choice { ask_user: Some(AskUser::Hint), ..Choice::default() }).contains("--hints"));
+    assert!(error(Choice { ask_user: Some(AskUser::Reply), ..Choice::default() }).contains("ask_user_reply"));
+    // Teste com gabarito sem dica para o paradigma não começa
+    let missing = error(Choice {
+        ask_user: Some(AskUser::Hint),
+        hints_toml: Some(sim::DEMO_HINTS.to_string()),
+        ..Choice::default()
+    });
+    // 4 das 5 perguntas com gabarito não têm dica: 4 × 2 modelos × 2 idiomas
+    assert!(missing.starts_with("16 teste(s) sem dica"), "{missing}");
+    let hinted = inputs(Choice {
+        only: vec!["ticket_medio".into(), "cor_preferida".into()],
+        ask_user: Some(AskUser::Hint),
+        hints_toml: Some(sim::DEMO_HINTS.to_string()),
+        ..Choice::default()
+    })
+    .unwrap();
+    assert_eq!((hinted.environment.run.ask_user, hinted.hints.as_ref().map(|hints| hints.len())), (AskUser::Hint, Some(1)));
+
+    assert_eq!(unit_keys("# cenário B
+a|b
+
+  c|d  
+"), ["a|b", "c|d"]);
+}
+
+/// `--redo-asked`: as perguntas com gabarito em que o modelo perguntou; sem
+/// dica para o paradigma, fica de fora.
+#[tokio::test]
+async fn redo_asked_picks_the_answerable_tests_that_asked() {
+    let bench = Bench::new("redo-asked", "", &[]).await;
+    bench.round(&bench.session(sim::demo_script()), None).await;
+    let records = bench.dir.units().unwrap();
+
+    let (keys, without) = asked_units(&records, None);
+    // O sim-b pergunta no ticket_medio em português; o cor_preferida não tem gabarito
+    assert_eq!((keys, without.len()), (vec!["ticket_medio|sqlite|pt|sim-b|r1".to_string()], 0));
+    let empty = hints::load("version = \"vazia\"\n").unwrap();
+    let (keys, without) = asked_units(&records, Some(&empty));
+    assert_eq!((keys.len(), without), (0, vec!["ticket_medio|sqlite|pt|sim-b|r1".to_string()]));
+    let demo = hints::load(sim::DEMO_HINTS).unwrap();
+    assert_eq!(asked_units(&records, Some(&demo)).0.len(), 1);
+    // Sem a dica, o mesmo teste era esclarecimento (erro)
+    let asked = find(&records, "ticket_medio", "sim-b", "pt");
+    assert_eq!((asked.status.as_str(), asked.correct_final), ("clarification", false));
+}
+
 #[tokio::test]
 async fn an_interrupted_round_resumes_without_repeating() {
     let bench = Bench::new("resume", "", &[]).await;
@@ -373,6 +504,7 @@ async fn e2e_real_round_with_the_api() {
         gold: &gold,
         run: &inputs.environment.run,
         run_id: "e2e",
+        hints: None,
     };
     let options = Options {
         max_consecutive_errors: 1,

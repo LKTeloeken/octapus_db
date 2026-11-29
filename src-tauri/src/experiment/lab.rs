@@ -14,6 +14,7 @@ use async_trait::async_trait;
 
 use super::compare::{compare, Mismatch, Table};
 use super::config::{ApiConfig, AskUser, Environment, RunConfig};
+use super::hints::Hints;
 use super::plan::Unit;
 use super::questions::{db_type, Lang, Problem, QuestionSet};
 use super::record::{now, GoldResult, LiveUnit, Stage, UnitRecord};
@@ -507,6 +508,8 @@ pub struct Lab<'a> {
     pub gold: &'a [GoldResult],
     pub run: &'a RunConfig,
     pub run_id: &'a str,
+    /// As dicas da política `hint`
+    pub hints: Option<&'a Hints>,
 }
 
 #[async_trait]
@@ -673,6 +676,11 @@ impl Lab<'_> {
                     Lang::Pt => texts.pt.as_str(),
                     Lang::En => texts.en.as_str(),
                 }),
+                // A dica da pergunta, no idioma e no paradigma do teste; a
+                // pergunta sem resposta possível não tem dica (ninguém responde)
+                (AskUser::Hint, _) => {
+                    self.hints.and_then(|hints| hints.text(&unit.question_id, &unit.paradigm, unit.language))
+                }
                 _ => None,
             },
         };

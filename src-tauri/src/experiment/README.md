@@ -18,10 +18,13 @@ cargo run --example experiment --features experiment -- --help
 | `check --questions ARQ [--env ARQ]` | Validação prévia. Sem `--env`: formato, idioma e gabarito só-leitura. Com `--env`: executa cada gabarito duas vezes. Não chama a API. |
 | `run --questions ARQ --env ARQ --dry-run` | Só informa quantos testes rodariam. |
 | `run --questions ARQ --env ARQ [--out PASTA] [--only id,id]` | Rodada real. Pede para digitar o número de testes num terminal; não há opção que pule isso. |
+| `run --units ARQ` | Só os testes de `ARQ`, uma chave por linha (`pergunta\|paradigma\|idioma\|modelo\|rN`, a do `units.jsonl`). |
+| `run --redo-asked PASTA` | Só os testes daquela rodada em que o assistente perguntou ao usuário, nas perguntas com gabarito (o cenário B). |
+| `run --ask-user clarify\|reply\|hint [--hints ARQ]` | A política de pergunta ao usuário no lugar da do ambiente; `hint` lê as dicas de `--hints` (padrão `experiment/dicas.toml`). |
 | `resume PASTA [--redo-failed]` | Continua de onde parou, sem repetir. `--redo-failed` refaz os turnos que terminaram em `failed`. |
 | `report PASTA` | Regrava `results.csv` e `summary.csv`. |
 | `serve [--runs PASTA] [--port N]` | Abre a tela em `http://127.0.0.1:7878`. Só lê a pasta. |
-| `demo [--delay-ms N] [--concurrency N]` | Rodada simulada num SQLite descartável, sem rede nem cota. |
+| `demo [--delay-ms N] [--concurrency N]` | Rodada simulada num SQLite descartável, sem rede nem cota. Aceita `--redo-asked` e `--ask-user hint` (com as dicas da demonstração). |
 | `redis-load [--datasets a,b]` | Carrega no Redis de teste os conjuntos do PostgreSQL de teste (o `db.sh up` roda sozinho). Apaga antes o banco do Redis de cada conjunto. |
 
 `Ctrl+C` interrompe: os turnos em andamento são cancelados (não valem como
@@ -105,7 +108,7 @@ models = ["modelo-a", "modelo-b"]   # ids dos modelos na API
 repetitions = 3
 seed = 42
 concurrency = 1                     # padrão: sequencial
-ask_user = "clarify"                # ou "reply" + ask_user_reply = { pt = "...", en = "..." }
+ask_user = "clarify"                # ou "reply" + ask_user_reply = { pt = "...", en = "..." }, ou "hint" 
 mongo_sample_values = false
 row_limit = 200                     # a página do app
 
@@ -132,6 +135,55 @@ uma por linha. A API é a de
 `OCTAPUS_ASSISTANT_URL`, como no app (ou `url` em `[api]`). O participante
 precisa estar no modo de escolha livre de modelo, para a rodada fixar o modelo
 de cada teste.
+
+**Pergunta ao usuário** (`ask_user`). O assistente pode perguntar algo ao
+usuário no meio do turno; a política diz o que o "usuário" faz:
+
+| política | o que acontece |
+|---|---|
+| `clarify` | ninguém responde: o turno encerra como esclarecimento (padrão) |
+| `reply` | responde com o texto fixo de `ask_user_reply`, no idioma do teste |
+| `hint` | responde com a dica da pergunta (a `evidence` do BIRD), no idioma e no paradigma do teste |
+
+Na `reply` e na `hint`, se o modelo perguntar de novo no mesmo turno recebe a
+mesma resposta (o limite de perguntas por turno do app continua valendo). A
+resposta enviada fica em `askedUser[].reply` de cada teste; a política, a
+versão e o SHA-256 do arquivo de dicas (e o arquivo inteiro, para a retomada)
+ficam no `manifest.json`. Pergunta sem resposta possível não tem dica:
+ninguém responde.
+
+**Dicas** (`experiment/dicas.toml`, formato em `hints.rs`): a `evidence` do
+BIRD em `en`/`pt` vale para o PostgreSQL e o Redis (o Redis tem as colunas do
+PostgreSQL); `[hint.mongodb]` traz a `mongodb_evidence` do AptMQL-Bench
+(`from = "evidence"` quando ela falta). O `en` é o texto do benchmark como
+está; o `pt` é a tradução, com nomes de tabela, coluna e campo, valores, números
+e fórmulas literais. Com a política `hint`, a rodada não começa se algum teste
+com gabarito não tiver dica para o seu paradigma.
+
+### Cenário B: refazer só os testes que perguntaram
+
+Na rodada A (`ask_user = "clarify"`), um teste que perguntou ao usuário
+terminou como esclarecimento, o que é erro numa pergunta com gabarito. O
+cenário B refaz do zero só esses testes, respondendo com a dica:
+
+```bash
+# quantos testes e quais ficam de fora (sem dica no benchmark); nada roda
+./experiment/x run --redo-asked experiment/runs/<A> --ask-user hint --dry-run
+# a rodada real (pede para digitar o número de testes)
+./experiment/x run --redo-asked experiment/runs/<A> --ask-user hint
+# a análise: A com os testes refeitos no lugar → <B>/analise_b.json
+python3 experiment/analisar.py experiment/runs/<A> --cenario-b experiment/runs/<B>
+```
+
+- Os escolhidos são os testes de `<A>/units.jsonl` com `askedUser` não vazio
+  em pergunta com gabarito; com a política `hint`, os sem dica para o
+  paradigma ficam de fora (a lista sai na tela).
+- `<A>` precisa ser do mesmo conjunto de perguntas (SHA-256) e da mesma
+  semente do ambiente: a chave dos testes é a mesma e a ordem entre os
+  escolhidos é a do plano completo. `--units ARQ` faz o mesmo com uma lista
+  de chaves escrita à mão.
+- O manifesto da rodada B grava `selectedUnits`, `redoOf` (a rodada A) e as
+  dicas; `resume` continua com a mesma escolha e política.
 
 ## Como um teste roda
 

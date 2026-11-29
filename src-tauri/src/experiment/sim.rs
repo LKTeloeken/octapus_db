@@ -337,6 +337,16 @@ en = "What is the favorite color of each one of the store customers?"
 unanswerable = true
 "#;
 
+/// As dicas da demonstração (política `hint`): a que responde a pergunta que
+/// o `sim-b` faz em português no `ticket_medio`.
+pub const DEMO_HINTS: &str = r#"version = "demo"
+
+[[hint]]
+id = "ticket_medio"
+en = "Paid orders refer to status = 'paid'"
+pt = "Pedidos pagos correspondem a status = 'paid'"
+"#;
+
 /// O roteiro da demonstração: um caso de cada tipo, com o `sim-b` errando
 /// mais que o `sim-a`.
 pub fn demo_script() -> Script {
@@ -354,6 +364,12 @@ pub fn demo_script() -> Script {
             // Consulta que roda, com o resultado errado (a ordem)
             "maiores_pedidos" if weaker => vec![query("SELECT id, total FROM orders ORDER BY total LIMIT 3")],
             "maiores_pedidos" => vec![query("SELECT id, total\nFROM orders\nORDER BY total DESC, id\nLIMIT 3")],
+            // Pergunta ao usuário o que a dica diria: sem resposta, o turno
+            // encerra como esclarecimento (erro); com a dica (`hint`), acerta
+            "ticket_medio" if weaker && language == "pt" => vec![
+                Reply::AskUser("Quais status contam como pedido pago?".into()),
+                query("SELECT round(avg(total), 2) AS media\nFROM orders\nWHERE status = 'paid'"),
+            ],
             // Saída fora do contrato e depois o acerto (arredondado)
             "ticket_medio" => vec![
                 Reply::Invalid("Claro! A média é dada por SELECT avg(total)...".into()),

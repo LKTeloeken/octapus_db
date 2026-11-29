@@ -85,6 +85,10 @@ pub enum AskUser {
     Clarify,
     /// Responde com o texto fixo de `ask_user_reply`, no idioma da pergunta
     Reply,
+    /// Responde com a dica da pergunta (a `evidence` do benchmark), no idioma
+    /// e no paradigma do teste, do arquivo de dicas (`--hints`, `hints.rs`).
+    /// É o cenário B: quanto do erro era só falta da informação
+    Hint,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -429,6 +433,9 @@ database = "main"
         assert!(check("seed = 42", "seed = 42\nmax_cost_usd = { modelo-a = 0.0 }").contains("maior que zero"));
         let limited = load(&VALID.replace("seed = 42", "seed = 42\nmax_cost_usd = { modelo-a = 45.0 }")).unwrap();
         assert_eq!(limited.run.max_cost_usd["modelo-a"], 45.0);
+
+        let hint = load(&VALID.replace("seed = 42", "seed = 42\nask_user = \"hint\"")).unwrap();
+        assert_eq!(hint.run.ask_user, AskUser::Hint);
 
         let reply = VALID.replace(
             "seed = 42",

@@ -50,7 +50,8 @@ pub struct Job<'a> {
     /// `None` = pergunta sem resposta possível
     pub expected: Option<Expected<'a>>,
     pub ask_user: AskUser,
-    /// O texto da política `reply`
+    /// A resposta à pergunta do assistente: o texto fixo da política `reply`
+    /// ou a dica da pergunta na `hint`; `None` = ninguém responde
     pub reply: Option<&'a str>,
 }
 
@@ -173,12 +174,13 @@ pub async fn run(job: Job<'_>, cancel: &CancelFlag, observe: Observer<'_>) -> Un
         reply,
     } = job;
 
-    // Política de pergunta ao usuário. `clarify`: ninguém responde, e o turno
-    // encerra sozinho como esclarecimento. `reply`: a resposta fixa chega
-    // pelo mesmo caminho da tela.
-    setup.reply_timeout = match ask_user {
-        AskUser::Clarify => Duration::ZERO,
-        AskUser::Reply => turn::REPLY_TIMEOUT,
+    // Política de pergunta ao usuário. `clarify` (ou sem texto a mandar):
+    // ninguém responde, e o turno encerra sozinho como esclarecimento.
+    // `reply` e `hint`: a resposta chega pelo mesmo caminho da tela, a mesma
+    // a cada pergunta do turno (o limite de perguntas do app continua valendo).
+    setup.reply_timeout = match reply {
+        Some(_) if ask_user != AskUser::Clarify => turn::REPLY_TIMEOUT,
+        _ => Duration::ZERO,
     };
 
     let generated: Mutex<Vec<Generated>> = Mutex::default();
@@ -254,7 +256,9 @@ pub async fn run(job: Job<'_>, cancel: &CancelFlag, observe: Observer<'_>) -> Un
                     }
                     // A espera já está aberta quando a pergunta chega aqui
                     let sent = match (ask_user, reply) {
-                        (AskUser::Reply, Some(text)) => replies.reply(text.to_string()).then(|| text.to_string()),
+                        (AskUser::Reply | AskUser::Hint, Some(text)) => {
+                            replies.reply(text.to_string()).then(|| text.to_string())
+                        }
                         _ => None,
                     };
                     trace.asked.push(AskedUser {

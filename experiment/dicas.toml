@@ -1,0 +1,1128 @@
+# As dicas de conhecimento externo (`evidence`) do BIRD Mini-Dev, para o
+# cenário B do experimento: quando o assistente pergunta algo ao usuário
+# (`ask_user`), o "usuário" responde com a dica da pergunta (política `hint`
+# do executor, src-tauri/src/experiment/hints.rs).
+#
+# - `en`/`pt` no nível da dica: a `evidence` do BIRD, para o PostgreSQL e o
+#   Redis (o Redis tem as colunas do PostgreSQL).
+# - `[hint.mongodb]`: a `mongodb_evidence` do AptMQL-Bench (a dica adaptada aos
+#   campos do MongoDB); `from = "evidence"` quando ela falta e vale a do BIRD.
+# - `en` é o texto do benchmark como está (com os erros dele); `pt` é a
+#   tradução: nomes de tabela, coluna e campo, valores entre aspas, números e
+#   fórmulas ficam literais, só a linguagem natural é traduzida.
+#
+# Só as perguntas refeitas no cenário B (os testes da rodada
+# 20261128-035408-s42 em que o modelo perguntou ao usuário). bird_1507 e
+# bird_1528 não estão aqui: o BIRD não dá dica para elas.
+
+version = "2026-11-bird-evidence"
+
+[[hint]]
+id = "bird_5"
+source = "bird:5"
+en = "Exclusively virtual refers to Virtual = 'F'"
+pt = "Exclusivamente virtual corresponde a Virtual = 'F'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Exclusively virtual refers to schools.characteristics.virtual = 'F'"
+pt = "Exclusivamente virtual corresponde a schools.characteristics.virtual = 'F'"
+
+[[hint]]
+id = "bird_12"
+source = "bird:12"
+en = "Excellence rate = NumGE1500 / NumTstTakr; Eligible free rates for students aged 5-17 = `Free Meal Count (Ages 5-17)` / `Enrollment (Ages 5-17)`"
+pt = "Taxa de excelência = NumGE1500 / NumTstTakr; taxa de elegibilidade à merenda gratuita dos alunos de 5 a 17 anos = `Free Meal Count (Ages 5-17)` / `Enrollment (Ages 5-17)`"
+
+[[hint]]
+id = "bird_26"
+source = "bird:26"
+en = "Full communication address should include Street, City, State and zip code if any."
+pt = "O endereço completo de correspondência deve incluir Street, City, State e o zip code, se houver."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Full communication address should include schools.location.street, schools.location.city, schools.location.state and schools.location.zip if any."
+pt = "O endereço completo de correspondência deve incluir schools.location.street, schools.location.city, schools.location.state e schools.location.zip, se houver."
+
+[[hint]]
+id = "bird_28"
+source = "bird:28"
+en = "Difference between K-12 enrollment and 15-17 enrollment can be computed by `Enrollment (K-12)` - `Enrollment (Ages 5-17)`"
+pt = "A diferença entre as matrículas de K-12 e as de 15 a 17 anos pode ser calculada por `Enrollment (K-12)` - `Enrollment (Ages 5-17)`"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Difference between K-12 enrollment and 15-17 enrollment can be computed by schools.frpm.enrollmentK12.enrollment - schools.frpm.enrollmentAges5to17.enrollment"
+pt = "A diferença entre as matrículas de K-12 e as de 15 a 17 anos pode ser calculada por schools.frpm.enrollmentK12.enrollment - schools.frpm.enrollmentAges5to17.enrollment"
+
+[[hint]]
+id = "bird_31"
+source = "bird:31"
+en = "K-12 refers to students in grades 1 through 12; Eligible free rate for K-12 = `Free Meal Count (K-12)` / `Enrollment (K-12)`"
+pt = "K-12 corresponde aos alunos do 1º ao 12º ano; taxa de elegibilidade à merenda gratuita de K-12 = `Free Meal Count (K-12)` / `Enrollment (K-12)`"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "K-12 refers to students in grades 1 through 12; Eligible free rate for K-12 refers to the precomputed schools.frpm.enrollmentK12.freeMealPercent field"
+pt = "K-12 corresponde aos alunos do 1º ao 12º ano; a taxa de elegibilidade à merenda gratuita de K-12 é o campo pré-calculado schools.frpm.enrollmentK12.freeMealPercent"
+
+[[hint]]
+id = "bird_32"
+source = "bird:32"
+en = "grades 1-12 means K-12; Eligible free or reduced price meal rate for K-12 = `FRPM Count (K-12)` / `Enrollment (K-12)`"
+pt = "do 1º ao 12º ano significa K-12; taxa de elegibilidade à merenda gratuita ou com preço reduzido de K-12 = `FRPM Count (K-12)` / `Enrollment (K-12)`"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "grades 1-12 means K-12; Eligible free or reduced price meal rate for K-12 refers to the precomputed schools.frpm.enrollmentK12.frpmPercent field"
+pt = "do 1º ao 12º ano significa K-12; a taxa de elegibilidade à merenda gratuita ou com preço reduzido de K-12 é o campo pré-calculado schools.frpm.enrollmentK12.frpmPercent"
+
+[[hint]]
+id = "bird_39"
+source = "bird:39"
+en = "between 1/1/1980 and 12/31/1980 means the year = 1980"
+pt = "entre 1/1/1980 e 31/12/1980 significa o ano = 1980"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "between 1/1/1980 and 12/31/1980 means filtering for schools.openDate in the year 1980"
+pt = "entre 1/1/1980 e 31/12/1980 significa filtrar schools.openDate no ano de 1980"
+
+[[hint]]
+id = "bird_46"
+source = "bird:46"
+en = "State Special Schools refers to DOC = 31; Grades 1 through 12 means K-12"
+pt = "Escolas especiais estaduais correspondem a DOC = 31; do 1º ao 12º ano significa K-12"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "State Special Schools refers to schools.classification.doc = 31; Grades 1 through 12 means K-12 enrollment in schools.frpm.enrollmentK12.enrollment"
+pt = "Escolas especiais estaduais correspondem a schools.classification.doc = 31; do 1º ao 12º ano significa as matrículas de K-12 em schools.frpm.enrollmentK12.enrollment"
+
+[[hint]]
+id = "bird_47"
+source = "bird:47"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Elementary School District refers to schools.classification.doc = '52'; Monthly average number of schools that opened in 1980 = counting schools where openDate is in 1980, then dividing by 12"
+pt = "Elementary School District corresponde a schools.classification.doc = '52'; média mensal de escolas abertas em 1980 = contar as escolas com openDate em 1980 e dividir por 12"
+
+[[hint]]
+id = "bird_48"
+source = "bird:48"
+en = "Elementary School District refers to DOC = 52; Unified School District refers to DOC = 54."
+pt = "Elementary School District corresponde a DOC = 52; Unified School District corresponde a DOC = 54."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Elementary School District refers to schools.classification.doc = \"52\"; Unified School District refers to schools.classification.doc = \"54\"."
+pt = "Elementary School District corresponde a schools.classification.doc = \"52\"; Unified School District corresponde a schools.classification.doc = \"54\"."
+
+[[hint]]
+id = "bird_79"
+source = "bird:79"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "'Does not offer physical building' means schools.characteristics.virtual = 'F';"
+pt = "'Não oferece prédio físico' significa schools.characteristics.virtual = 'F';"
+
+[[hint]]
+id = "bird_83"
+source = "bird:83"
+en = "Kindergarten to 8th grade refers to K-8; 'Offers a magnet program' means Magnet = 1; Multiple Provision Types refers to `NSLP Provision Status` = 'Multiple Provision Types'"
+pt = "Do jardim de infância ao 8º ano corresponde a K-8; 'oferece programa magnet' significa Magnet = 1; vários tipos de provisão corresponde a `NSLP Provision Status` = 'Multiple Provision Types'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Kindergarten to 8th grade refers to schools.grades.offered = 'K-8'; 'Offers a magnet program' means schools.characteristics.magnet = 1; Multiple Provision Types refers to schools.frpm.nslpProvisionStatus = 'Multiple Provision Types'"
+pt = "Do jardim de infância ao 8º ano corresponde a schools.grades.offered = 'K-8'; 'oferece programa magnet' significa schools.characteristics.magnet = 1; vários tipos de provisão corresponde a schools.frpm.nslpProvisionStatus = 'Multiple Provision Types'"
+
+[[hint]]
+id = "bird_89"
+source = "bird:89"
+en = "A3 contains the data of region; 'POPLATEK PO OBRATU' represents for 'issuance after transaction'."
+pt = "A3 contém os dados da região; 'POPLATEK PO OBRATU' representa 'emissão após transação'."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "region refers to accounts.district.region; 'POPLATEK PO OBRATU' in accounts.frequency represents issuance after transaction"
+pt = "região corresponde a accounts.district.region; 'POPLATEK PO OBRATU' em accounts.frequency representa emissão após transação"
+
+[[hint]]
+id = "bird_92"
+source = "bird:92"
+en = "A11 refers to average salary; Female mapps to gender = 'F'"
+pt = "A11 corresponde ao salário médio; feminino corresponde a gender = 'F'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "A11 refers to districts.averageSalary; Female mapps to clients.gender = 'F'"
+pt = "A11 corresponde a districts.averageSalary; feminino corresponde a clients.gender = 'F'"
+
+[[hint]]
+id = "bird_93"
+source = "bird:93"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Male means that clients.gender = 'M'; A3 refers to clients.district.region; A11 pertains to districts.averageSalary."
+pt = "Masculino significa clients.gender = 'M'; A3 corresponde a clients.district.region; A11 corresponde a districts.averageSalary."
+
+[[hint]]
+id = "bird_95"
+source = "bird:95"
+en = "If the person A's birthdate < B's birthdate, it means that person B is younger than person A; A11 refers to average salary"
+pt = "Se a data de nascimento da pessoa A < a da pessoa B, a pessoa B é mais jovem que a pessoa A; A11 corresponde ao salário médio"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "If person A's birthdate < person B's birthdate, it means that person B is younger than person A; youngest refers to sorting by accounts.dispositions.clientBirthDate in descending order, then taking the top result; A11 refers to districts.averageSalary"
+pt = "Se a data de nascimento da pessoa A < a da pessoa B, a pessoa B é mais jovem que a pessoa A; o mais jovem corresponde a ordenar por accounts.dispositions.clientBirthDate em ordem decrescente e pegar o primeiro resultado; A11 corresponde a districts.averageSalary"
+
+[[hint]]
+id = "bird_98"
+source = "bird:98"
+en = "'POPLATEK TYDNE' stands for weekly issuance"
+pt = "'POPLATEK TYDNE' significa emissão semanal"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "weekly issuance refers to accounts.frequency = 'POPLATEK TYDNE'"
+pt = "emissão semanal corresponde a accounts.frequency = 'POPLATEK TYDNE'"
+
+[[hint]]
+id = "bird_99"
+source = "bird:99"
+en = "Loan validity more than 12 months refers to duration > 12"
+pt = "Prazo de empréstimo maior que 12 meses corresponde a duration > 12"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Loan validity more than 12 months refers to loans.duration > 12"
+pt = "Prazo de empréstimo maior que 12 meses corresponde a loans.duration > 12"
+
+[[hint]]
+id = "bird_100"
+source = "bird:100"
+en = "Customers refer to clients; Female refers to gender = 'F'; Names of districts appear in column A2"
+pt = "Clientes correspondem a clients; feminino corresponde a gender = 'F'; os nomes dos distritos estão na coluna A2"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Customers refer to clients collection; Female refers to clients.gender = 'F'; Names of districts appear in clients.district.districtName"
+pt = "Clientes correspondem à coleção clients; feminino corresponde a clients.gender = 'F'; os nomes dos distritos estão em clients.district.districtName"
+
+[[hint]]
+id = "bird_112"
+source = "bird:112"
+en = "Female refers to gender = 'F'; A2 refers to district names"
+pt = "Feminino corresponde a gender = 'F'; A2 corresponde aos nomes dos distritos"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Female refers to clients.gender = 'F'; A2 refers to clients.district.districtName"
+pt = "Feminino corresponde a clients.gender = 'F'; A2 corresponde a clients.district.districtName"
+
+[[hint]]
+id = "bird_116"
+source = "bird:116"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Increase rate of his/her account balance = [(transactions.balance of date A - transactions.balance of date B) / transactions.balance of Date B] * 100%"
+pt = "Taxa de aumento do saldo da conta = [(transactions.balance na data A - transactions.balance na data B) / transactions.balance na data B] * 100%"
+
+[[hint]]
+id = "bird_129"
+source = "bird:129"
+en = "Non-credit card withdraws refers to type = 'VYDAJ'; January 1996 can be found by date LIKE '1996-01%' in the database; A2 means district names"
+pt = "Saques que não são de cartão de crédito correspondem a type = 'VYDAJ'; janeiro de 1996 pode ser encontrado no banco por date LIKE '1996-01%'; A2 significa os nomes dos distritos"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Non-credit card withdraws refers to transactions.type = 'VYDAJ'; January 1996 can be found by filtering transactions.date between January 1 and February 1, 1996; district names refers to accounts.district.districtName"
+pt = "Saques que não são de cartão de crédito correspondem a transactions.type = 'VYDAJ'; janeiro de 1996 pode ser encontrado filtrando transactions.date entre 1º de janeiro e 1º de fevereiro de 1996; os nomes dos distritos correspondem a accounts.district.districtName"
+
+[[hint]]
+id = "bird_136"
+source = "bird:136"
+en = "Frequency = 'POPLATEK MESICNE' stands for monthly issurance"
+pt = "Frequency = 'POPLATEK MESICNE' significa emissão mensal"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "accounts.frequency = 'POPLATEK MESICNE' stands for monthly issurance"
+pt = "accounts.frequency = 'POPLATEK MESICNE' significa emissão mensal"
+
+[[hint]]
+id = "bird_169"
+source = "bird:169"
+en = "Growth rate = (sum of amount_1997 - sum of amount_1996) / (sum of amount_1996) * 100%; Male refers to gender = 'M'"
+pt = "Taxa de crescimento = (soma de amount_1997 - soma de amount_1996) / (soma de amount_1996) * 100%; masculino corresponde a gender = 'M'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Growth rate = (sum of loans.amount where year of loans.date equals 1997 - sum of loans.amount where year of loans.date equals 1996) / (sum of loans.amount where year of loans.date equals 1996) * 100%; Male refers to accounts.dispositions.clientGender = 'M'"
+pt = "Taxa de crescimento = (soma de loans.amount com o ano de loans.date igual a 1997 - soma de loans.amount com o ano de loans.date igual a 1996) / (soma de loans.amount com o ano de loans.date igual a 1996) * 100%; masculino corresponde a accounts.dispositions.clientGender = 'M'"
+
+[[hint]]
+id = "bird_173"
+source = "bird:173"
+en = "k_symbol refers to the purpose of payments"
+pt = "k_symbol corresponde à finalidade dos pagamentos"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "k_symbol refers to orders.kSymbol, the purpose of the payment"
+pt = "k_symbol corresponde a orders.kSymbol, a finalidade do pagamento"
+
+[[hint]]
+id = "bird_189"
+source = "bird:189"
+en = "Female refers to 'F' in the gender; A11 contains information about average salary"
+pt = "Feminino corresponde a 'F' em gender; A11 contém informações sobre o salário médio"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Female refers to 'F' in accounts.dispositions.clientGender; average salary refers to districts.averageSalary"
+pt = "Feminino corresponde a 'F' em accounts.dispositions.clientGender; salário médio corresponde a districts.averageSalary"
+
+[[hint]]
+id = "bird_194"
+source = "bird:194"
+en = "the credit card is high-level refers to card.type = 'gold'; eligible for loans refers to disp.type = 'OWNER'"
+pt = "o cartão de crédito de nível alto corresponde a card.type = 'gold'; poder receber empréstimos corresponde a disp.type = 'OWNER'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "the credit card is high-level refers to dispositions.card.type = 'gold'; eligible for loans refers to dispositions.type = 'OWNER'"
+pt = "o cartão de crédito de nível alto corresponde a dispositions.card.type = 'gold'; poder receber empréstimos corresponde a dispositions.type = 'OWNER'"
+
+[[hint]]
+id = "bird_198"
+source = "bird:198"
+en = "carcinogenic molecules refers to label = '+'; single-bonded refers to bond_type = '-'; average = DIVIDE(SUM(bond_type = '-'), COUNT(atom_id))"
+pt = "moléculas cancerígenas correspondem a label = '+'; ligação simples corresponde a bond_type = '-'; média = DIVIDE(SUM(bond_type = '-'), COUNT(atom_id))"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "carcinogenic molecules refers to molecules.label = '+'; single-bonded refers to molecules.statistics.bondTypeCounts.-; average = averaging (molecules.statistics.bondTypeCounts.- * molecules.statistics.totalAtoms) across all carcinogenic molecules"
+pt = "moléculas cancerígenas correspondem a molecules.label = '+'; ligação simples corresponde a molecules.statistics.bondTypeCounts.-; média = a média de (molecules.statistics.bondTypeCounts.- * molecules.statistics.totalAtoms) entre todas as moléculas cancerígenas"
+
+[[hint]]
+id = "bird_200"
+source = "bird:200"
+en = "triple-bonded molecules refers to bond_type = '#'; carcinogenic refers to label = '+'"
+pt = "moléculas com ligação tripla correspondem a bond_type = '#'; cancerígena corresponde a label = '+'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "triple-bonded molecules refers to molecules.statistics.bondTypeCounts.# > 0; carcinogenic refers to molecules.label = '+'"
+pt = "moléculas com ligação tripla correspondem a molecules.statistics.bondTypeCounts.# > 0; cancerígena corresponde a molecules.label = '+'"
+
+[[hint]]
+id = "bird_208"
+source = "bird:208"
+en = "with hydrogen refers to element = 'h'; label most numerous in atoms refers to MAX(COUNT(label));"
+pt = "com hidrogênio corresponde a element = 'h'; o rótulo mais frequente nos átomos corresponde a MAX(COUNT(label));"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "with hydrogen refers to molecules.statistics.elementCounts.h > 0; label most numerous in atoms refers to grouping by molecules.label, summing statistics.elementCounts.h values, then sorting by the sum in descending order and taking the top result;"
+pt = "com hidrogênio corresponde a molecules.statistics.elementCounts.h > 0; o rótulo mais frequente nos átomos corresponde a agrupar por molecules.label, somar os valores de statistics.elementCounts.h, ordenar pela soma em ordem decrescente e pegar o primeiro resultado;"
+
+[[hint]]
+id = "bird_219"
+source = "bird:219"
+en = "label = '+' mean molecules are carcinogenic; triple bond refers to bond_type = '#'; percentage = DIVIDE(SUM(bond_type = '#') * 100, COUNT(bond_id)) as percent where label = '+'"
+pt = "label = '+' significa que as moléculas são cancerígenas; ligação tripla corresponde a bond_type = '#'; porcentagem = DIVIDE(SUM(bond_type = '#') * 100, COUNT(bond_id)) as percent where label = '+'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "label = '+' means molecules are carcinogenic; triple bond refers to molecules.statistics.bondTypeCounts.# greater than 0; percentage refers to (count of molecules where molecules.label = '+') / (total count of molecules with triple bonds) * 100"
+pt = "label = '+' significa que as moléculas são cancerígenas; ligação tripla corresponde a molecules.statistics.bondTypeCounts.# maior que 0; porcentagem corresponde a (quantidade de moléculas com molecules.label = '+') / (total de moléculas com ligação tripla) * 100"
+
+[[hint]]
+id = "bird_220"
+source = "bird:220"
+en = "TR000 is the molecule id;"
+pt = "TR000 é o id da molécula;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "TR000 is the molecules._id;"
+pt = "TR000 é o molecules._id;"
+
+[[hint]]
+id = "bird_226"
+source = "bird:226"
+en = "double bond refers to bond_type = '='; TR008 is the molecule id; percentage = DIVIDE(SUM(bond_type = '='), COUNT(bond_id)) as percent where molecule_id = 'TR008'"
+pt = "ligação dupla corresponde a bond_type = '='; TR008 é o id da molécula; porcentagem = DIVIDE(SUM(bond_type = '='), COUNT(bond_id)) as percent where molecule_id = 'TR008'"
+
+[[hint]]
+id = "bird_228"
+source = "bird:228"
+en = "hydrogen refers to element = 'h'; TR206 is the molecule id; percentage = DIVIDE(SUM(element = 'h'), COUNT(atom_id)) as percent where molecule_id = 'TR206'"
+pt = "hidrogênio corresponde a element = 'h'; TR206 é o id da molécula; porcentagem = DIVIDE(SUM(element = 'h'), COUNT(atom_id)) as percent where molecule_id = 'TR206'"
+
+[[hint]]
+id = "bird_232"
+source = "bird:232"
+en = "label = '-' means molecules are not carcinogenic; single type bond refers to bond_type = '-'; list top three molecules refers to return molecule_id and order by molecule_id;"
+pt = "label = '-' significa que as moléculas não são cancerígenas; ligação do tipo simples corresponde a bond_type = '-'; listar as três primeiras moléculas corresponde a devolver molecule_id e ordenar por molecule_id;"
+
+[[hint]]
+id = "bird_240"
+source = "bird:240"
+en = "TR004 is the molecule id;"
+pt = "TR004 é o id da molécula;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "molecule id refers to molecules._id;"
+pt = "o id da molécula corresponde a molecules._id;"
+
+[[hint]]
+id = "bird_243"
+source = "bird:243"
+en = "have phosphorus as atom elements refers to element = 'p'; have nitrogen as atom elements refers to element = 'n'"
+pt = "ter fósforo como elemento dos átomos corresponde a element = 'p'; ter nitrogênio como elemento dos átomos corresponde a element = 'n'"
+
+[[hint]]
+id = "bird_244"
+source = "bird:244"
+en = "double bond refers to bond_type = ' = '; label = '+' mean molecules are carcinogenic"
+pt = "ligação dupla corresponde a bond_type = ' = '; label = '+' significa que as moléculas são cancerígenas"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "double bond refers to molecules.bonds.bond_type = '='; molecules.label = '+' means the molecule is carcinogenic"
+pt = "ligação dupla corresponde a molecules.bonds.bond_type = '='; molecules.label = '+' significa que a molécula é cancerígena"
+
+[[hint]]
+id = "bird_247"
+source = "bird:247"
+en = "atoms cannot bond with other atoms means atom_id NOT in connected table;"
+pt = "átomos que não se ligam a outros átomos significa atom_id que NÃO está na tabela connected;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "atoms cannot bond with other atoms means molecules.atoms._id does not appear in molecules.bonds.atom_id_1 or molecules.bonds.atom_id_2;"
+pt = "átomos que não se ligam a outros átomos significa molecules.atoms._id que não aparece em molecules.bonds.atom_id_1 nem em molecules.bonds.atom_id_2;"
+
+[[hint]]
+id = "bird_260"
+source = "bird:260"
+en = "triple bond refers to bond_type = '#'; phosphorus refers to element = 'p'; bromine refers to element = 'br'"
+pt = "ligação tripla corresponde a bond_type = '#'; fósforo corresponde a element = 'p'; bromo corresponde a element = 'br'"
+
+[[hint]]
+id = "bird_345"
+source = "bird:345"
+en = "Artifact type of cards refers to types = 'Artifact'; card does not have multiple faces on the same card refers to side is NULL'; vintage play format refers to format = 'vintage';"
+pt = "Cartas do tipo artefato correspondem a types = 'Artifact'; carta sem várias faces na mesma carta corresponde a side is NULL'; formato de jogo vintage corresponde a format = 'vintage';"
+
+[[hint]]
+id = "bird_356"
+source = "bird:356"
+en = "infinite power refers to power = '*';"
+pt = "poder infinito corresponde a power = '*';"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "infinite power refers to cards.power = '*';"
+pt = "poder infinito corresponde a cards.power = '*';"
+
+[[hint]]
+id = "bird_368"
+source = "bird:368"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "borderless card refers to cards.borderColor = 'borderless'; percentage = dividing the count of cards where cards.borderColor equals 'borderless' by the total count of cards, then multiplying by 100"
+pt = "carta sem borda corresponde a cards.borderColor = 'borderless'; porcentagem = dividir a quantidade de cartas com cards.borderColor igual a 'borderless' pelo total de cartas e multiplicar por 100"
+
+[[hint]]
+id = "bird_409"
+source = "bird:409"
+en = "pre-modern format refers to format = 'premodern' ;do not have multiple faces refers to side IS NULL"
+pt = "formato pre-modern corresponde a format = 'premodern'; não ter várias faces corresponde a side IS NULL"
+
+[[hint]]
+id = "bird_465"
+source = "bird:465"
+en = "set of cards with \"Ancestor''s Chosen\" in it refers to name = 'Ancestor''s Chosen'; Korean version refers to language = 'Korean'"
+pt = "conjunto de cartas com \"Ancestor''s Chosen\" corresponde a name = 'Ancestor''s Chosen'; versão em coreano corresponde a language = 'Korean'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "set of cards with \"Ancestor's Chosen\" in it refers to cards.name = 'Ancestor's Chosen'; Korean version refers to sets.translations containing an element with language = 'Korean' and a non-null translation value"
+pt = "conjunto de cartas com \"Ancestor's Chosen\" corresponde a cards.name = 'Ancestor's Chosen'; versão em coreano corresponde a sets.translations conter um elemento com language = 'Korean' e um valor de tradução não nulo"
+
+[[hint]]
+id = "bird_479"
+source = "bird:479"
+en = "card set Coldsnap refers to name = 'Coldsnap'; converted mana cost higher than 5 refers to convertedManaCost > 5; unknown power refers to power = '*' or T1.power is null"
+pt = "conjunto de cartas Coldsnap corresponde a name = 'Coldsnap'; custo de mana convertido maior que 5 corresponde a convertedManaCost > 5; poder desconhecido corresponde a power = '*' or T1.power is null"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "card set Coldsnap refers to cards.setName = 'Coldsnap'; converted mana cost higher than 5 refers to cards.convertedManaCost > 5; unknown power refers to cards.power = '*' or cards.power is null"
+pt = "conjunto de cartas Coldsnap corresponde a cards.setName = 'Coldsnap'; custo de mana convertido maior que 5 corresponde a cards.convertedManaCost > 5; poder desconhecido corresponde a cards.power = '*' or cards.power is null"
+
+[[hint]]
+id = "bird_537"
+source = "bird:537"
+en = "\"csgillespie\" is the DisplayName of user"
+pt = "\"csgillespie\" é o DisplayName do usuário"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "\"csgillespie\" is the posts.ownerDisplayName"
+pt = "\"csgillespie\" é o posts.ownerDisplayName"
+
+[[hint]]
+id = "bird_539"
+source = "bird:539"
+en = "\"Eliciting priors from experts\" is the Title of post; owner refers to DisplayName"
+pt = "\"Eliciting priors from experts\" é o Title do post; dono corresponde a DisplayName"
+
+[[hint]]
+id = "bird_544"
+source = "bird:544"
+en = "\"Examples for teaching: Correlation does not mean causation\" is the Title of post; user who last edited refers to LastEditorUserId"
+pt = "\"Examples for teaching: Correlation does not mean causation\" é o Title do post; o usuário que editou por último corresponde a LastEditorUserId"
+
+[[hint]]
+id = "bird_547"
+source = "bird:547"
+en = "elder users refers to Age > 65; Score of over 19 refers to Score > = 20"
+pt = "usuários idosos correspondem a Age > 65; pontuação acima de 19 corresponde a Score > = 20"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "elder users refers to users.age > 65; Score of over 19 refers to posts.originalScore >= 20"
+pt = "usuários idosos correspondem a users.age > 65; pontuação acima de 19 corresponde a posts.originalScore >= 20"
+
+[[hint]]
+id = "bird_557"
+source = "bird:557"
+en = "score of over 5 refers to Score > 5; elder user refers to Age > 65; percentage = Divide (Count(Id where Age>65), Count(Id)) * 100"
+pt = "pontuação acima de 5 corresponde a Score > 5; usuário idoso corresponde a Age > 65; porcentagem = Divide (Count(Id where Age>65), Count(Id)) * 100"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "score of over 5 refers to posts.originalScore > 5; elder user refers to users.age > 65; percentage = (count of posts where users.age > 65) / (count of all posts) * 100"
+pt = "pontuação acima de 5 corresponde a posts.originalScore > 5; usuário idoso corresponde a users.age > 65; porcentagem = (quantidade de posts com users.age > 65) / (quantidade de todos os posts) * 100"
+
+[[hint]]
+id = "bird_567"
+source = "bird:567"
+en = "\"Tiago Pasqualini\" is the DisplayName;"
+pt = "\"Tiago Pasqualini\" é o DisplayName;"
+
+[[hint]]
+id = "bird_581"
+source = "bird:581"
+en = "'Open source tools for visualizing multi-dimensional data' is the Title of Post; owner refers to DisplayName;"
+pt = "'Open source tools for visualizing multi-dimensional data' é o Title do post; dono corresponde a DisplayName;"
+
+[[hint]]
+id = "bird_595"
+source = "bird:595"
+en = "having at least 1000 view refers to Views > = 1000; user refers to UserId"
+pt = "ter pelo menos 1000 visualizações corresponde a Views > = 1000; usuário corresponde a UserId"
+
+[[hint]]
+id = "bird_598"
+source = "bird:598"
+en = "student badges refers to badge's name = 'Student'; during 2010 refers to Year(Date) = 2010; during 2011 refers to Year(Date) = 2011; percentage difference = Subtract (Divide(Count(Name where Year(Date) = 2010), Count (Name)) *100, Divide(Count(Name where Year(Date) = 2011), Count(Name)) * 100)"
+pt = "medalhas Student correspondem ao nome da medalha = 'Student'; em 2010 corresponde a Year(Date) = 2010; em 2011 corresponde a Year(Date) = 2011; diferença percentual = Subtract (Divide(Count(Name where Year(Date) = 2010), Count (Name)) *100, Divide(Count(Name where Year(Date) = 2011), Count(Name)) * 100)"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "student badges refers to badges.name = 'Student'; during 2010 refers to year extracted from badges.date = 2010; during 2011 refers to year extracted from badges.date = 2011; percentage difference = (count of badges where year from date = 2010) / (total count of badges) * 100 - (count of badges where year from date = 2011) / (total count of badges) * 100"
+pt = "medalhas Student correspondem a badges.name = 'Student'; em 2010 corresponde ao ano extraído de badges.date = 2010; em 2011 corresponde ao ano extraído de badges.date = 2011; diferença percentual = (quantidade de badges com o ano da data = 2010) / (total de badges) * 100 - (quantidade de badges com o ano da data = 2011) / (total de badges) * 100"
+
+[[hint]]
+id = "bird_633"
+source = "bird:633"
+en = "most answers count refers to MAX(AnswerCount); post by slashnick refers to DisplayName = 'slashnick';"
+pt = "maior número de respostas corresponde a MAX(AnswerCount); post de slashnick corresponde a DisplayName = 'slashnick';"
+
+[[hint]]
+id = "bird_669"
+source = "bird:669"
+en = "DisplayName = 'chl'; cast its first vote refers to MIN(CreationDate);"
+pt = "DisplayName = 'chl'; votou pela primeira vez corresponde a MIN(CreationDate);"
+
+[[hint]]
+id = "bird_672"
+source = "bird:672"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "favorite amount of 4 or more refers to posts.favoriteCount >= 4; Location = 'United Kingdom' refers to users.location = 'United Kingdom';"
+pt = "total de favoritos de 4 ou mais corresponde a posts.favoriteCount >= 4; Location = 'United Kingdom' corresponde a users.location = 'United Kingdom';"
+
+[[hint]]
+id = "bird_717"
+source = "bird:717"
+en = "3-D Man refers to superhero_name = '3-D Man'; superpowers refers to power_name"
+pt = "3-D Man corresponde a superhero_name = '3-D Man'; superpoderes correspondem a power_name"
+
+[[hint]]
+id = "bird_719"
+source = "bird:719"
+en = "super power of \"Super Strength\" refers to power_name = 'Super Strength'; a height of over 200cm refers to height_cm > 200"
+pt = "o superpoder \"Super Strength\" corresponde a power_name = 'Super Strength'; altura acima de 200 cm corresponde a height_cm > 200"
+
+[[hint]]
+id = "bird_732"
+source = "bird:732"
+en = "the slowest superhero refers to attribute_name = 'Speed' where MIN(attribute_value); publisher refers to publisher_name"
+pt = "o super-herói mais lento corresponde a attribute_name = 'Speed' com MIN(attribute_value); editora corresponde a publisher_name"
+
+[[hint]]
+id = "bird_733"
+source = "bird:733"
+en = "gold-eyed refers to colour = 'Gold' where eye_colour_id = colour.id; superheroes that Marvel Comics published refers to publisher_name = 'Marvel Comics'"
+pt = "de olhos dourados corresponde a colour = 'Gold' com eye_colour_id = colour.id; super-heróis publicados pela Marvel Comics correspondem a publisher_name = 'Marvel Comics'"
+
+[[hint]]
+id = "bird_737"
+source = "bird:737"
+en = "Copycat is the superhero_name;"
+pt = "Copycat é o superhero_name;"
+
+[[hint]]
+id = "bird_744"
+source = "bird:744"
+en = "DC refers to publisher_name = 'DC Comics'; Marvel Comics refers to publisher_name = 'Marvel Comics'; calculation = SUBTRACT(SUM(publisher_name = 'Marvel Comics'), SUM(publisher_name = 'DC Comics'))"
+pt = "DC corresponde a publisher_name = 'DC Comics'; Marvel Comics corresponde a publisher_name = 'Marvel Comics'; cálculo = SUBTRACT(SUM(publisher_name = 'Marvel Comics'), SUM(publisher_name = 'DC Comics'))"
+
+[[hint]]
+id = "bird_751"
+source = "bird:751"
+en = "male refers to gender = 'Male'; superpowers refers to power_name;"
+pt = "masculino corresponde a gender = 'Male'; superpoderes correspondem a power_name;"
+
+[[hint]]
+id = "bird_760"
+source = "bird:760"
+en = "height between 150 to 180 refers to height_cm BETWEEN 150 AND 180; heroes published by Marvel Comics refers to publisher_name = 'Marvel Comics'; calculation = MULTIPLY(DIVIDE(SUM(publisher.id = 13)), COUNT(publisher.id), 100)"
+pt = "altura entre 150 e 180 corresponde a height_cm BETWEEN 150 AND 180; heróis publicados pela Marvel Comics correspondem a publisher_name = 'Marvel Comics'; cálculo = MULTIPLY(DIVIDE(SUM(publisher.id = 13)), COUNT(publisher.id), 100)"
+
+[[hint]]
+id = "bird_765"
+source = "bird:765"
+en = "stealth power refers to power_name = 'stealth';"
+pt = "o poder de furtividade corresponde a power_name = 'stealth';"
+
+[[hint]]
+id = "bird_796"
+source = "bird:796"
+en = "3-D Man is the superhero_name. attributes refers to attribute_name; values refers to attribute_value;"
+pt = "3-D Man é o superhero_name. atributos correspondem a attribute_name; valores correspondem a attribute_value;"
+
+[[hint]]
+id = "bird_801"
+source = "bird:801"
+en = "ratio = DIVIDE(SUM(gender_id = 1) / SUM(gender_id = 2)); male superheroes refers to gender = 'Female'; female superheroes refers to gender = 'Male';"
+pt = "razão = DIVIDE(SUM(gender_id = 1) / SUM(gender_id = 2)); super-heróis do sexo masculino correspondem a gender = 'Female'; super-heróis do sexo feminino correspondem a gender = 'Male';"
+
+[[hint]]
+id = "bird_846"
+source = "bird:846"
+en = "driver reference name refers to driverRef; first qualifying period refers to q1; drivers who are eliminated in the first qualifying period refers to 5 drivers with MAX(q1); race number refers to raceId;"
+pt = "nome de referência do piloto corresponde a driverRef; primeiro período do classificatório corresponde a q1; pilotos eliminados na primeiro período do classificatório correspondem aos 5 pilotos com MAX(q1); número da corrida corresponde a raceId;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "driver reference name refers to qualifying.driver.driverRef; first qualifying period refers to qualifying.q1; drivers who are eliminated in the first qualifying period refers to sorting by q1 in descending order, then taking the top 5 results; race number refers to qualifying.raceId;"
+pt = "nome de referência do piloto corresponde a qualifying.driver.driverRef; primeiro período do classificatório corresponde a qualifying.q1; pilotos eliminados na primeiro período do classificatório correspondem a ordenar por q1 em ordem decrescente e pegar os 5 primeiros resultados; número da corrida corresponde a qualifying.raceId;"
+
+[[hint]]
+id = "bird_859"
+source = "bird:859"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "race number refers to qualifying.raceId; Bruno Senna refers to the full name of the driver; Full name of the driver refers to qualifying.driver.forename and qualifying.driver.surname;"
+pt = "número da corrida corresponde a qualifying.raceId; Bruno Senna corresponde ao nome completo do piloto; o nome completo do piloto corresponde a qualifying.driver.forename e qualifying.driver.surname;"
+
+[[hint]]
+id = "bird_862"
+source = "bird:862"
+en = "Bahrain Grand Prix refers to races.name = 'Bahrain Grand Prix'; drivers who finished the race refers to time is not empty (i.e. time IS NOT NULL);"
+pt = "Bahrain Grand Prix corresponde a races.name = 'Bahrain Grand Prix'; pilotos que terminaram a corrida correspondem a time não vazio (ou seja, time IS NOT NULL);"
+
+[[hint]]
+id = "bird_865"
+source = "bird:865"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "drivers who finished the race refers to results.time is not null; race number refers to results.raceId; date of birth refers to drivers.dob; The larger the birthday value, the younger the person is, and vice versa;"
+pt = "pilotos que terminaram a corrida correspondem a results.time is not null; número da corrida corresponde a results.raceId; data de nascimento corresponde a drivers.dob; quanto maior a data de nascimento, mais jovem é a pessoa, e vice-versa;"
+
+[[hint]]
+id = "bird_869"
+source = "bird:869"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "race number refers to constructorResults.raceId; constructor which got the highest point refers to sorting by constructorResults.points in descending order, then taking the top result; introduction website of the constructor refers to constructors.url;"
+pt = "número da corrida corresponde a constructorResults.raceId; a equipe que fez mais pontos corresponde a ordenar por constructorResults.points em ordem decrescente e pegar o primeiro resultado; o site de apresentação da equipe corresponde a constructors.url;"
+
+[[hint]]
+id = "bird_881"
+source = "bird:881"
+en = "DIVIDE(COUNT(driverid when time has value ), (COUNT(driverid )) as percentage; in 1983/7/16 refers to when date = '1983-07-16'"
+pt = "DIVIDE(COUNT(driverid when time has value ), (COUNT(driverid )) as percentage; em 16/7/1983 corresponde a date = '1983-07-16'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "percentage calculated by counting results where results.time is not null, divided by total count of results; in 1983/7/16 refers to races.date = '1983-07-16'"
+pt = "a porcentagem é a quantidade de results com results.time não nulo dividida pelo total de results; em 16/7/1983 corresponde a races.date = '1983-07-16'"
+
+[[hint]]
+id = "bird_895"
+source = "bird:895"
+en = "average lap time = AVG(milliseconds); 'Lewis Hamilton' refers to the full name of the driver; Full name of the driver refers to drivers.forename and drivers.surname; 'Malaysian Grand Prix' refers to races.name = 'Malaysian Grand Prix'"
+pt = "tempo médio de volta = AVG(milliseconds); 'Lewis Hamilton' corresponde ao nome completo do piloto; o nome completo do piloto corresponde a drivers.forename e drivers.surname; 'Malaysian Grand Prix' corresponde a races.name = 'Malaysian Grand Prix'"
+
+[[hint]]
+id = "bird_901"
+source = "bird:901"
+en = "in September 2005 refers to MONTH(date) = 9 and YEAR(date) = 2005"
+pt = "em setembro de 2005 corresponde a MONTH(date) = 9 e YEAR(date) = 2005"
+
+[[hint]]
+id = "bird_994"
+source = "bird:994"
+en = "Monaco Grand Priz refers to the race; race in year between 1980 and 2010"
+pt = "Monaco Grand Priz corresponde à corrida; corrida em ano entre 1980 e 2010"
+
+[[hint]]
+id = "bird_1003"
+source = "bird:1003"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "number of accidents refers to counting dnfResults where dnfResults.status.statusId = 3; Canadian Grand Prix refers to races.name"
+pt = "número de acidentes corresponde a contar os dnfResults com dnfResults.status.statusId = 3; Canadian Grand Prix corresponde a races.name"
+
+[[hint]]
+id = "bird_1025"
+source = "bird:1025"
+en = "league that had the most goals refers to MAX(SUM(home_team_goal, away_team_goal)); 2016 season refers to season = '2015/2016';"
+pt = "a liga com mais gols corresponde a MAX(SUM(home_team_goal, away_team_goal)); temporada de 2016 corresponde a season = '2015/2016';"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "league that had the most goals refers to summing matches.homeGoals and matches.awayGoals for each matches.league.name, then taking the league with the maximum total; 2016 season refers to matches.season = '2015/2016';"
+pt = "a liga com mais gols corresponde a somar matches.homeGoals e matches.awayGoals para cada matches.league.name e pegar a liga com o maior total; temporada de 2016 corresponde a matches.season = '2015/2016';"
+
+[[hint]]
+id = "bird_1029"
+source = "bird:1029"
+en = "speed in which attacks are put together refers to buildUpPlaySpeed;highest build up play speed refers to MAX(buildUpPlaySpeed)"
+pt = "velocidade de construção dos ataques corresponde a buildUpPlaySpeed; maior velocidade de build up play corresponde a MAX(buildUpPlaySpeed)"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "speed in which attacks are put together refers to teams.attributes.buildUpPlaySpeed; highest build up play speed refers to sorting by buildUpPlaySpeed in ascending order, then taking the top 4 results"
+pt = "velocidade de construção dos ataques corresponde a teams.attributes.buildUpPlaySpeed; maior velocidade de build up play corresponde a ordenar por buildUpPlaySpeed em ordem crescente e pegar os 4 primeiros resultados"
+
+[[hint]]
+id = "bird_1030"
+source = "bird:1030"
+en = "most matches end as draw refers to MAX(SUM(home_team_goal = away_team_goal)); 2016 season refers to season = '2015/2016';"
+pt = "mais partidas terminadas em empate corresponde a MAX(SUM(home_team_goal = away_team_goal)); temporada de 2016 corresponde a season = '2015/2016';"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "most matches end as draw refers to counting matches where matches.homeGoals equals matches.awayGoals, grouped by matches.league.name and sorted by count in descending order; 2016 season refers to matches.season = '2015/2016';"
+pt = "mais partidas terminadas em empate corresponde a contar as partidas com matches.homeGoals igual a matches.awayGoals, agrupadas por matches.league.name e ordenadas pela contagem em ordem decrescente; temporada de 2016 corresponde a matches.season = '2015/2016';"
+
+[[hint]]
+id = "bird_1076"
+source = "bird:1076"
+en = "difference of the average ball control = SUBTRACT(AVG(ball_control WHERE player_name = 'Abdou Diallo'), AVG(ball_control WHERE player_name = 'Aaron Appindangoye')); AVG(ball_control WHERE player_name = 'XX XX') = SUM(CASE WHEN player_name = 'XX XX' THEN ball_control ELSE 0 END) / COUNT(CASE WHEN player_name = 'XX XX' THEN id ELSE NULL END)"
+pt = "diferença da nota média de controle de bola = SUBTRACT(AVG(ball_control WHERE player_name = 'Abdou Diallo'), AVG(ball_control WHERE player_name = 'Aaron Appindangoye')); AVG(ball_control WHERE player_name = 'XX XX') = SUM(CASE WHEN player_name = 'XX XX' THEN ball_control ELSE 0 END) / COUNT(CASE WHEN player_name = 'XX XX' THEN id ELSE NULL END)"
+
+[[hint]]
+id = "bird_1080"
+source = "bird:1080"
+en = "preferred foot when attacking was the left refers to preferred_foot = 'left'; players who would remain in his position when the team attacked refers to attacking_work_rate = 'low';"
+pt = "pé preferido no ataque era o esquerdo corresponde a preferred_foot = 'left'; jogadores que permaneceriam na posição quando o time atacasse correspondem a attacking_work_rate = 'low';"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "preferred foot when attacking was the left refers to player_attributes.preferredFoot = 'left'; players who would remain in his position when the team attacked refers to player_attributes.attackingWorkRate = 'low';"
+pt = "pé preferido no ataque era o esquerdo corresponde a player_attributes.preferredFoot = 'left'; jogadores que permaneceriam na posição quando o time atacasse correspondem a player_attributes.attackingWorkRate = 'low';"
+
+[[hint]]
+id = "bird_1084"
+source = "bird:1084"
+en = "players born before the year 1986 refers to strftime('%Y', birthday)<'1986'; players who would remain in his position and defense while the team attacked refers to defensive_work_rate = 'high'; Should consider DISTINCT in the final result;"
+pt = "jogadores nascidos antes de 1986 correspondem a strftime('%Y', birthday)<'1986'; jogadores que permaneceriam na posição e na defesa enquanto o time atacasse correspondem a defensive_work_rate = 'high'; considere DISTINCT no resultado final;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "players born before the year 1986 refers to extracting the year from players.birthday and filtering for years before 1986; players who would remain in his position and defense while the team attacked refers to player_attributes.defensiveWorkRate = 'high'; Should consider grouping by distinct player names to avoid counting duplicate players;"
+pt = "jogadores nascidos antes de 1986 correspondem a extrair o ano de players.birthday e filtrar os anos anteriores a 1986; jogadores que permaneceriam na posição e na defesa enquanto o time atacasse correspondem a player_attributes.defensiveWorkRate = 'high'; considere agrupar por nomes de jogadores distintos para não contar jogadores repetidos;"
+
+[[hint]]
+id = "bird_1098"
+source = "bird:1098"
+en = "Ajax's refers to team_long_name = 'Ajax'; chance creation passing score refers to MAX(chanceCreationPassing); classified refer to chanceCreationPassingClass"
+pt = "do Ajax corresponde a team_long_name = 'Ajax'; nota de criação de chances por passe corresponde a MAX(chanceCreationPassing); classe corresponde a chanceCreationPassingClass"
+
+[[hint]]
+id = "bird_1103"
+source = "bird:1103"
+en = "Aaron Mooy refers to player_name = 'Aaron Mooy'; on 2016/2/4 refers to date LIKE '2016-02-04%';"
+pt = "Aaron Mooy corresponde a player_name = 'Aaron Mooy'; em 4/2/2016 corresponde a date LIKE '2016-02-04%';"
+
+[[hint]]
+id = "bird_1122"
+source = "bird:1122"
+en = "strongest players refers to player has MAX(overall_rating)"
+pt = "jogadores mais fortes correspondem ao jogador com MAX(overall_rating)"
+
+[[hint]]
+id = "bird_1130"
+source = "bird:1130"
+en = "played safe while creating chance of passing refers to chanceCreationPassingClass = 'Safe'; short name of team refers to team_short_name"
+pt = "jogou de forma segura na criação de chances por passe corresponde a chanceCreationPassingClass = 'Safe'; nome curto do time corresponde a team_short_name"
+
+[[hint]]
+id = "bird_1149"
+source = "bird:1149"
+en = "male refers to SEX = 'M'; in-patient refers to Admission = '+'; outpatient refers to Admission = '-'; percentage = DIVIDE(COUNT(ID) where SEX = 'M' and Admission = '+', COUNT(ID) where SEX  = 'M' and Admission = '-')"
+pt = "masculino corresponde a SEX = 'M'; internado corresponde a Admission = '+'; ambulatorial corresponde a Admission = '-'; porcentagem = DIVIDE(COUNT(ID) where SEX = 'M' and Admission = '+', COUNT(ID) where SEX  = 'M' and Admission = '-')"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "male refers to patients.sex = 'M'; in-patient refers to patients.admission = '+'; outpatient refers to patients.admission = '-'; percentage = (count of patients where sex = 'M' and admission = '+') / (count of patients where sex = 'M' and admission = '-') * 100"
+pt = "masculino corresponde a patients.sex = 'M'; internado corresponde a patients.admission = '+'; ambulatorial corresponde a patients.admission = '-'; porcentagem = (quantidade de pacientes com sex = 'M' e admission = '+') / (quantidade de pacientes com sex = 'M' e admission = '-') * 100"
+
+[[hint]]
+id = "bird_1157"
+source = "bird:1157"
+en = "severe degree of thrombosis refers to thrombosis = 2; disease refers to diagnosis;"
+pt = "grau grave de trombose corresponde a thrombosis = 2; doença corresponde a diagnosis;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "severe degree of thrombosis refers to patients.examinations.thrombosis = 2; disease refers to patients.diagnosis;"
+pt = "grau grave de trombose corresponde a patients.examinations.thrombosis = 2; doença corresponde a patients.diagnosis;"
+
+[[hint]]
+id = "bird_1162"
+source = "bird:1162"
+en = "female refers to sex = 'F'; came at the hospital in 1997 refers to year(Description) = '1997'; immediately followed at the outpatient clinic refers to Admission = '-'"
+pt = "feminino corresponde a sex = 'F'; chegou ao hospital em 1997 corresponde a year(Description) = '1997'; encaminhado logo para o ambulatório corresponde a Admission = '-'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "female refers to patients.sex = 'F'; came at the hospital in 1997 refers to year of patients.description equals 1997; immediately followed at the outpatient clinic refers to patients.admission = '-'"
+pt = "feminino corresponde a patients.sex = 'F'; chegou ao hospital em 1997 corresponde ao ano de patients.description igual a 1997; encaminhado logo para o ambulatório corresponde a patients.admission = '-'"
+
+[[hint]]
+id = "bird_1164"
+source = "bird:1164"
+en = "the most serious thrombosis refers to Thrombosis = '1' (the most severe one); women refers to sex = 'F'"
+pt = "a trombose mais grave corresponde a Thrombosis = '1' (a mais grave); mulheres correspondem a sex = 'F'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "the most serious thrombosis refers to patients.examinations.thrombosis = 1 (the most severe one); women refers to patients.sex = 'F'"
+pt = "a trombose mais grave corresponde a patients.examinations.thrombosis = 1 (a mais grave); mulheres correspondem a patients.sex = 'F'"
+
+[[hint]]
+id = "bird_1166"
+source = "bird:1166"
+en = "The larger the birthday value, the younger the person is, and vice versa; symptoms observed refers to the symptoms is not NULL"
+pt = "Quanto maior a data de nascimento, mais jovem é a pessoa, e vice-versa; sintomas observados correspondem a symptoms is not NULL"
+
+[[hint]]
+id = "bird_1169"
+source = "bird:1169"
+en = "male refers to SEX = 'M'; female refers to SEX = 'F'; abnormal uric acid refers to UA < = '8.0' where SEX = 'M', UA < = '6.5' where SEX = 'F'; calculation = DIVIDE(SUM(UA <= '8.0' and SEX = 'M'), SUM(UA <= '6.5 and SEX = 'F'))"
+pt = "masculino corresponde a SEX = 'M'; feminino corresponde a SEX = 'F'; ácido úrico anormal corresponde a UA < = '8.0' where SEX = 'M', UA < = '6.5' where SEX = 'F'; cálculo = DIVIDE(SUM(UA <= '8.0' and SEX = 'M'), SUM(UA <= '6.5 and SEX = 'F'))"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "male refers to laboratories.patient.sex = 'M'; female refers to laboratories.patient.sex = 'F'; abnormal uric acid refers to laboratories.ua <= 8.0 where laboratories.patient.sex = 'M', laboratories.ua <= 6.5 where laboratories.patient.sex = 'F'; calculation = (count of laboratories documents where ua <= 8.0 and patient.sex = 'M') / (count of laboratories documents where ua <= 6.5 and patient.sex = 'F')"
+pt = "masculino corresponde a laboratories.patient.sex = 'M'; feminino corresponde a laboratories.patient.sex = 'F'; ácido úrico anormal corresponde a laboratories.ua <= 8.0 quando laboratories.patient.sex = 'M', laboratories.ua <= 6.5 quando laboratories.patient.sex = 'F'; cálculo = (quantidade de documentos de laboratories com ua <= 8.0 e patient.sex = 'M') / (quantidade de documentos de laboratories com ua <= 6.5 e patient.sex = 'F')"
+
+[[hint]]
+id = "bird_1171"
+source = "bird:1171"
+en = "underage patients refers to year(Birthday) < 18; three-year period from 1990 to 1993 refers to year(`Examination Date`) between '1990' and '1993'"
+pt = "pacientes menores de idade correspondem a year(Birthday) < 18; período de três anos de 1990 a 1993 corresponde a year(`Examination Date`) between '1990' and '1993'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "underage patients refers to age at examination (year of patients.examinations.examinationDate minus year of patients.birthday) being less than 18; three-year period from 1990 to 1993 refers to patients.examinations.examinationDate being between 1990 and 1993"
+pt = "pacientes menores de idade correspondem à idade no exame (ano de patients.examinations.examinationDate menos ano de patients.birthday) menor que 18; período de três anos de 1990 a 1993 corresponde a patients.examinations.examinationDate entre 1990 e 1993"
+
+[[hint]]
+id = "bird_1179"
+source = "bird:1179"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "diagnosed with SLE refers to patients.diagnosis = 'SLE'; 1994/2/19 refers to patients.description = '1994-02-19'; anti-Cardiolipin refers to patients.examinations.aclIgM; 1993/11/12 refers to patients.examinations.examinationDate = '1993-11-12'"
+pt = "diagnosticado com LES corresponde a patients.diagnosis = 'SLE'; 19/2/1994 corresponde a patients.description = '1994-02-19'; anticardiolipina corresponde a patients.examinations.aclIgM; 12/11/1993 corresponde a patients.examinations.examinationDate = '1993-11-12'"
+
+[[hint]]
+id = "bird_1192"
+source = "bird:1192"
+en = "followed up at the outpatient clinic refers to Admission = '-'; laboratory test in April 1981 refers to Date like '1991-10%'; blood bilirubin level within the normal range refers to T-BIL < 2.0;"
+pt = "acompanhado no ambulatório corresponde a Admission = '-'; exame de laboratório em abril de 1981 corresponde a Date like '1991-10%'; nível de bilirrubina no sangue dentro da faixa normal corresponde a T-BIL < 2.0;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "followed up at the outpatient clinic refers to patients.admission = '-'; laboratory test in April 1981 refers to laboratories.date in October 1991; blood bilirubin level within the normal range refers to laboratories.tBil < 2.0;"
+pt = "acompanhado no ambulatório corresponde a patients.admission = '-'; exame de laboratório em abril de 1981 corresponde a laboratories.date em outubro de 1991; nível de bilirrubina no sangue dentro da faixa normal corresponde a laboratories.tBil < 2.0;"
+
+[[hint]]
+id = "bird_1198"
+source = "bird:1198"
+en = "female refers to SEX = 'F'; APS diagnosis refers to Diagnosis='APS'"
+pt = "feminino corresponde a SEX = 'F'; diagnóstico de SAF corresponde a Diagnosis='APS'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "female refers to patients.sex = 'F'; APS diagnosis refers to patients.diagnosis = 'APS'"
+pt = "feminino corresponde a patients.sex = 'F'; diagnóstico de SAF corresponde a patients.diagnosis = 'APS'"
+
+[[hint]]
+id = "bird_1208"
+source = "bird:1208"
+en = "male refers to SEX = 'M'; ALT glutamic pylvic transaminase (GPT) exceed the normal range refers to GPT > = 60"
+pt = "masculino corresponde a SEX = 'M'; ALT (transaminase glutâmico-pirúvica, TGP) acima da faixa normal corresponde a GPT > = 60"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "male refers to laboratories.patient.sex = 'M'; ALT glutamic pylvic transaminase (GPT) exceed the normal range refers to laboratories.gpt >= 60"
+pt = "masculino corresponde a laboratories.patient.sex = 'M'; ALT (transaminase glutâmico-pirúvica, TGP) acima da faixa normal corresponde a laboratories.gpt >= 60"
+
+[[hint]]
+id = "bird_1225"
+source = "bird:1225"
+en = "List refers to GROUP_CONCAT(DISTINCT ID); total bilirubin (T-BIL) not within normal range refers to T-BIL > = 2.0"
+pt = "Listar corresponde a GROUP_CONCAT(DISTINCT ID); bilirrubina total (T-BIL) fora da faixa normal corresponde a T-BIL > = 2.0"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "List refers to grouping by laboratories.patientId and laboratories.patient.sex; total bilirubin (T-BIL) not within normal range refers to laboratories.tBil >= 2.0"
+pt = "Listar corresponde a agrupar por laboratories.patientId e laboratories.patient.sex; bilirrubina total (T-BIL) fora da faixa normal corresponde a laboratories.tBil >= 2.0"
+
+[[hint]]
+id = "bird_1231"
+source = "bird:1231"
+en = "born between 1936-1956 refers to year(Birthday) BETWEEN '1936' AND '1956'; male patients refers to sex = 'M'; creatinine phosphokinase beyond the normal range refers to CPK > = 250; Should consider DISTINCT in the final result;"
+pt = "nascidos entre 1936 e 1956 correspondem a year(Birthday) BETWEEN '1936' AND '1956'; pacientes do sexo masculino correspondem a sex = 'M'; creatinofosfoquinase acima da faixa normal corresponde a CPK > = 250; considere DISTINCT no resultado final;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "born between 1936-1956 refers to year from laboratories.patient.birthday between 1936 and 1956; male patients refers to laboratories.patient.sex = 'M'; creatinine phosphokinase beyond the normal range refers to laboratories.cpk >= 250; Should consider DISTINCT in the final result refers to counting unique values of laboratories.patientId;"
+pt = "nascidos entre 1936 e 1956 correspondem ao ano de laboratories.patient.birthday entre 1936 e 1956; pacientes do sexo masculino correspondem a laboratories.patient.sex = 'M'; creatinofosfoquinase acima da faixa normal corresponde a laboratories.cpk >= 250; considerar DISTINCT no resultado final corresponde a contar os valores únicos de laboratories.patientId;"
+
+[[hint]]
+id = "bird_1238"
+source = "bird:1238"
+en = "diagnosed with SLE refers to Diagnosis = 'SLE'; The larger the birthday value, the younger the person is, and vice versa; normal hemoglobin level refers to 10 < HGB < 17;"
+pt = "diagnosticado com LES corresponde a Diagnosis = 'SLE'; quanto maior a data de nascimento, mais jovem é a pessoa, e vice-versa; nível normal de hemoglobina corresponde a 10 < HGB < 17;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "diagnosed with SLE refers to laboratories.patient.diagnosis = 'SLE'; The larger the birthday value, the younger the person is, and vice versa; normal hemoglobin level refers to 10 < laboratories.hgb < 17;"
+pt = "diagnosticado com LES corresponde a laboratories.patient.diagnosis = 'SLE'; quanto maior a data de nascimento, mais jovem é a pessoa, e vice-versa; nível normal de hemoglobina corresponde a 10 < laboratories.hgb < 17;"
+
+[[hint]]
+id = "bird_1247"
+source = "bird:1247"
+en = "male patients refers to Sex = 'M'; normal level of white blood cells refers to WBC > 3.5 and WBC <9.0; abnormal fibrinogen level refers to FG < = 150 or FG > = 450; Don't compute repetitive ones."
+pt = "pacientes do sexo masculino correspondem a Sex = 'M'; nível normal de glóbulos brancos corresponde a WBC > 3.5 and WBC <9.0; nível anormal de fibrinogênio corresponde a FG < = 150 or FG > = 450; não conte os repetidos."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "male patients refers to laboratories.patient.sex = 'M'; normal level of white blood cells refers to laboratories.wbc > 3.5 and laboratories.wbc < 9.0; abnormal fibrinogen level refers to laboratories.fg <= 150 or laboratories.fg >= 450; Don't compute repetitive ones refers to counting distinct patientId values"
+pt = "pacientes do sexo masculino correspondem a laboratories.patient.sex = 'M'; nível normal de glóbulos brancos corresponde a laboratories.wbc > 3.5 e laboratories.wbc < 9.0; nível anormal de fibrinogênio corresponde a laboratories.fg <= 150 ou laboratories.fg >= 450; não contar os repetidos corresponde a contar os valores distintos de patientId"
+
+[[hint]]
+id = "bird_1252"
+source = "bird:1252"
+en = "normal Ig G level refers to IGG > 900 and IGG < 2000; have symptoms refers to Symptoms IS NOT NULL;"
+pt = "nível normal de IgG corresponde a IGG > 900 and IGG < 2000; tem sintomas corresponde a Symptoms IS NOT NULL;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "normal Ig G level refers to laboratories.igg between 900 and 2000; have symptoms refers to patients.examinations.symptoms is not null;"
+pt = "nível normal de IgG corresponde a laboratories.igg entre 900 e 2000; tem sintomas corresponde a patients.examinations.symptoms is not null;"
+
+[[hint]]
+id = "bird_1256"
+source = "bird:1256"
+en = "abnormal C-reactive protein refers to CRP ='+'; don't have data recorded refers to Description IS NULL;"
+pt = "proteína C reativa anormal corresponde a CRP ='+'; não tem dados registrados corresponde a Description IS NULL;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "abnormal C-reactive protein refers to laboratories.crp = '+'; don't have data recorded refers to patients.description is null;"
+pt = "proteína C reativa anormal corresponde a laboratories.crp = '+'; não tem dados registrados corresponde a patients.description is null;"
+
+[[hint]]
+id = "bird_1265"
+source = "bird:1265"
+en = "normal level of anti-ribonuclear protein refers to RNP = '-', '+-'; And'-' means 'negative'; '+-' refers to '0'; admitted to the hospital refers to Admission = '+'; Should consider DISTINCT in the final result;"
+pt = "nível normal de proteína anti-ribonuclear corresponde a RNP = '-', '+-'; e '-' significa 'negative'; '+-' corresponde a '0'; internado no hospital corresponde a Admission = '+'; considere DISTINCT no resultado final;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "normal level of anti-ribonuclear protein refers to laboratories.rnp = 'negative' or '0'; '-' means 'negative'; '+-' refers to '0'; admitted to the hospital refers to patients.admission = '+'; Should consider grouping by patientId to count distinct patients;"
+pt = "nível normal de proteína anti-ribonuclear corresponde a laboratories.rnp = 'negative' ou '0'; '-' significa 'negative'; '+-' corresponde a '0'; internado no hospital corresponde a patients.admission = '+'; considere agrupar por patientId para contar pacientes distintos;"
+
+[[hint]]
+id = "bird_1267"
+source = "bird:1267"
+en = "normal anti-SM refers to SM IN('-', '+-'); SM = 'negative' means '-'; SM = '0' means '+-'; SM = '1' means '+'; does not have thrombosis refers to Thrombosis = 0;"
+pt = "anti-SM normal corresponde a SM IN('-', '+-'); SM = 'negative' significa '-'; SM = '0' significa '+-'; SM = '1' significa '+'; não tem trombose corresponde a Thrombosis = 0;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "normal anti-SM refers to laboratories.sm in ('negative', '0'); sm = 'negative' means '-'; sm = '0' means '+-'; sm = '1' means '+'; does not have thrombosis refers to patients.examinations.thrombosis = 0;"
+pt = "anti-SM normal corresponde a laboratories.sm in ('negative', '0'); sm = 'negative' significa '-'; sm = '0' significa '+-'; sm = '1' significa '+'; não tem trombose corresponde a patients.examinations.thrombosis = 0;"
+
+[[hint]]
+id = "bird_1270"
+source = "bird:1270"
+en = "normal anti-scl70 refers to SC170 IN('negative', '0'); female refers to Sex = 'F'; does not have any symptom refers to symptoms IS NULL; Should consider DISTINCT in the final result;"
+pt = "anti-scl70 normal corresponde a SC170 IN('negative', '0'); feminino corresponde a Sex = 'F'; não tem nenhum sintoma corresponde a symptoms IS NULL; considere DISTINCT no resultado final;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "normal anti-scl70 refers to laboratories.sc170 being 'negative' or '0'; female refers to patients.sex = 'F'; does not have any symptom refers to patients.examinations.symptoms being null; Should consider DISTINCT in the final result;"
+pt = "anti-scl70 normal corresponde a laboratories.sc170 ser 'negative' ou '0'; feminino corresponde a patients.sex = 'F'; não tem nenhum sintoma corresponde a patients.examinations.symptoms ser nulo; considere DISTINCT no resultado final;"
+
+[[hint]]
+id = "bird_1317"
+source = "bird:1317"
+en = "Women's Soccer is an event name; T-shirt that is in medium size refers to t_shirt_size = 'Medium'"
+pt = "Women's Soccer é um nome de evento; camiseta de tamanho médio corresponde a t_shirt_size = 'Medium'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Women's Soccer refers to events.event_name; T-shirt that is in medium size refers to members.t_shirt_size = 'Medium'"
+pt = "Women's Soccer corresponde a events.event_name; camiseta de tamanho médio corresponde a members.t_shirt_size = 'Medium'"
+
+[[hint]]
+id = "bird_1322"
+source = "bird:1322"
+en = "meetings events refers to type = 'Meeting'; attended by more than 10 members refers to COUNT(event_id) > 10"
+pt = "eventos de reunião correspondem a type = 'Meeting'; com a presença de mais de 10 membros corresponde a COUNT(event_id) > 10"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "meetings events refers to events.type = 'Meeting'; attended by more than 10 members refers to events.attendee_count > 10"
+pt = "eventos de reunião correspondem a events.type = 'Meeting'; com a presença de mais de 10 membros corresponde a events.attendee_count > 10"
+
+[[hint]]
+id = "bird_1323"
+source = "bird:1323"
+en = "name of events refers to event_name; attendance of over 20 students COUNT(event_id) > 20."
+pt = "nome dos eventos corresponde a event_name; presença de mais de 20 estudantes COUNT(event_id) > 20."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "name of events refers to events.event_name; attendance of over 20 students refers to events.attendee_count > 20."
+pt = "nome dos eventos corresponde a events.event_name; presença de mais de 20 estudantes corresponde a events.attendee_count > 20."
+
+[[hint]]
+id = "bird_1334"
+source = "bird:1334"
+en = "full name of member refers to first_name, last_name"
+pt = "nome completo do membro corresponde a first_name, last_name"
+
+[[hint]]
+id = "bird_1352"
+source = "bird:1352"
+en = "'Business' is a major name; wear medium size t-shirt refers to t_shirt_size = 'Medium'"
+pt = "'Business' é um nome de curso; usar camiseta de tamanho médio corresponde a t_shirt_size = 'Medium'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "'Business' is a major name in members.major.major_name; wear medium size t-shirt refers to members.t_shirt_size = 'Medium'"
+pt = "'Business' é um nome de curso em members.major.major_name; usar camiseta de tamanho médio corresponde a members.t_shirt_size = 'Medium'"
+
+[[hint]]
+id = "bird_1356"
+source = "bird:1356"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "'President' is a position of Student Club refers to members.position"
+pt = "'President' é um cargo do Student Club, corresponde a members.position"
+
+[[hint]]
+id = "bird_1362"
+source = "bird:1362"
+en = "Orange County is the county name, Virginia is the state name"
+pt = "Orange County é o nome do condado, Virginia é o nome do estado"
+
+[[hint]]
+id = "bird_1376"
+source = "bird:1376"
+en = "closed events refers to event_name where status = 'Closed'; highest spend-to budget ratio refers to MAX(DIVIDE(spent, amount))"
+pt = "eventos encerrados correspondem a event_name com status = 'Closed'; maior razão entre gasto e orçamento corresponde a MAX(DIVIDE(spent, amount))"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "closed events refers to events.event_name where events.status = 'Closed'; highest spend-to budget ratio refers to dividing budgets.spent by budgets.amount, sorting by this ratio in descending order, then taking the top result"
+pt = "eventos encerrados correspondem a events.event_name com events.status = 'Closed'; maior razão entre gasto e orçamento corresponde a dividir budgets.spent por budgets.amount, ordenar por essa razão em ordem decrescente e pegar o primeiro resultado"
+
+[[hint]]
+id = "bird_1387"
+source = "bird:1387"
+en = "name of students means the full name; full name refers to first_name, last_name;'Yearly Kickoff' is an event name;"
+pt = "nome dos estudantes significa o nome completo; nome completo corresponde a first_name, last_name; 'Yearly Kickoff' é um nome de evento;"
+
+[[hint]]
+id = "bird_1389"
+source = "bird:1389"
+en = "event refers to event_name; lowest cost means MIN(cost)"
+pt = "evento corresponde a event_name; menor custo significa MIN(cost)"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "event refers to expenses.budget.event_name; lowest cost refers to sorting by expenses.cost in ascending order, then taking the top result"
+pt = "evento corresponde a expenses.budget.event_name; menor custo corresponde a ordenar por expenses.cost em ordem crescente e pegar o primeiro resultado"
+
+[[hint]]
+id = "bird_1390"
+source = "bird:1390"
+en = "percentage = DIVIDE(SUM(cost where event_name = 'Yearly Kickoff'), SUM(cost)) * 100"
+pt = "porcentagem = DIVIDE(SUM(cost where event_name = 'Yearly Kickoff'), SUM(cost)) * 100"
+
+[[hint]]
+id = "bird_1394"
+source = "bird:1394"
+en = "'Physics Teaching' is the major_name;"
+pt = "'Physics Teaching' é o major_name;"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "'Physics Teaching' is the members.major.major_name;"
+pt = "'Physics Teaching' é o members.major.major_name;"
+
+[[hint]]
+id = "bird_1398"
+source = "bird:1398"
+en = "Name of event refers to event_name; highest amount spent on advertisement refers to MAX(spent) where category = 'Advertisement'"
+pt = "Nome do evento corresponde a event_name; o maior valor gasto em propaganda corresponde a MAX(spent) where category = 'Advertisement'"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Name of event refers to events.event_name; highest amount spent on advertisement refers to sorting by budgets.spent in descending order where budgets.category equals 'Advertisement', then taking the top result"
+pt = "Nome do evento corresponde a events.event_name; o maior valor gasto em propaganda corresponde a ordenar por budgets.spent em ordem decrescente, com budgets.category igual a 'Advertisement', e pegar o primeiro resultado"
+
+[[hint]]
+id = "bird_1401"
+source = "bird:1401"
+en = "'Posters' is the expense description; 'September Speaker' is an event name"
+pt = "'Posters' é a descrição da despesa; 'September Speaker' é um nome de evento"
+
+[[hint]]
+id = "bird_1471"
+source = "bird:1471"
+en = "ratio of customers who pay in EUR against customers who pay in CZK = count(Currency = 'EUR') / count(Currency = 'CZK')."
+pt = "razão entre clientes que pagam em EUR e clientes que pagam em CZK = count(Currency = 'EUR') / count(Currency = 'CZK')."
+
+[[hint]]
+id = "bird_1472"
+source = "bird:1472"
+en = "Year 2012 can be presented as Between 201201 And 201212; The first 4 strings of the Date values in the yearmonth table can represent year."
+pt = "O ano de 2012 pode ser representado por Between 201201 And 201212; os 4 primeiros caracteres dos valores de Date na tabela yearmonth representam o ano."
+
+[[hint]]
+id = "bird_1479"
+source = "bird:1479"
+en = "The first 4 strings of the Date values in the yearmonth table can represent year."
+pt = "Os 4 primeiros caracteres dos valores de Date na tabela yearmonth representam o ano."
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "The first 4 characters of customers.monthlyConsumption.yearMonth represent the year."
+pt = "Os 4 primeiros caracteres de customers.monthlyConsumption.yearMonth representam o ano."
+
+[[hint]]
+id = "bird_1483"
+source = "bird:1483"
+en = "Between August And November 2013 refers to Between 201308 And 201311; The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month."
+pt = "Entre agosto e novembro de 2013 corresponde a Between 201308 And 201311; os 4 primeiros caracteres dos valores de Date na tabela yearmonth representam o ano; o 5º e o 6º caracteres da data representam o mês."
+
+[[hint]]
+id = "bird_1484"
+source = "bird:1484"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Czech Republic can be represented as gasstations.country = 'CZE'; Slovakia can be represented as gasstations.country = 'SVK'; Computation of more \"discount\" gas stations = Total no. of gasstations where segment = 'Discount' and country = 'CZE' - Total no. of gasstations where segment = 'Discount' and country = 'SVK'"
+pt = "República Tcheca pode ser representada por gasstations.country = 'CZE'; Eslováquia pode ser representada por gasstations.country = 'SVK'; cálculo de quantos postos \"discount\" a mais = total de gasstations com segment = 'Discount' e country = 'CZE' - total de gasstations com segment = 'Discount' e country = 'SVK'"
+
+[[hint]]
+id = "bird_1486"
+source = "bird:1486"
+en = "Amount of more SMEs = Total of SMEs pay using Currency CZK - Total of SMEs pay using Currency EUR"
+pt = "Quantos clientes SME a mais = total de clientes SME que pagam na moeda CZK - total de clientes SME que pagam na moeda EUR"
+
+[[hint]]
+id = "bird_1493"
+source = "bird:1493"
+en = "February 2012 refers to '201202' in yearmonth.date; The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month."
+pt = "Fevereiro de 2012 corresponde a '201202' em yearmonth.date; os 4 primeiros caracteres dos valores de Date na tabela yearmonth representam o ano; o 5º e o 6º caracteres da data representam o mês."
+
+[[hint]]
+id = "bird_1501"
+source = "bird:1501"
+en = "June 2013 refers to '201306'; The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month;"
+pt = "Junho de 2013 corresponde a '201306'; os 4 primeiros caracteres dos valores de Date na tabela yearmonth representam o ano; o 5º e o 6º caracteres da data representam o mês;"
+
+[[hint]]
+id = "bird_1509"
+source = "bird:1509"
+[hint.mongodb]
+from = "mongodb_evidence"
+en = "Czech Republic can be represented as transactions.gasStation.country = 'CZE'"
+pt = "República Tcheca pode ser representada por transactions.gasStation.country = 'CZE'"
+
+[[hint]]
+id = "bird_1533"
+source = "bird:1533"
+en = "August of 2012 refers to the Date value = '201208' ; Price per unit of product = Price / Amount;"
+pt = "Agosto de 2012 corresponde ao valor de Date = '201208'; preço por unidade do produto = Price / Amount;"

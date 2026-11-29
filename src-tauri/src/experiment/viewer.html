@@ -149,6 +149,8 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--fg-muted); }
 // ── Rótulos ────────────────────────────────────────────────────────────────
 const STATUS = { answered: 'respondido', clarification: 'esclarecimento', exhausted: 'esgotado', failed: 'falhou',
   code_delivered: 'código entregue', replied: 'resposta em texto', cancelled: 'interrompido', not_opened: 'não abriu', open: 'aberto' };
+// A política de pergunta ao usuário (`ask_user`)
+const POLICY = { clarify: 'encerrar como esclarecimento', reply: 'responder com texto fixo', hint: 'responder com a dica da pergunta' };
 const ROUND = { running: ['em andamento', 'info'], finished: ['concluída', 'ok'], interrupted: ['interrompida', 'warn'],
   paused: ['pausada por erros', 'warn'], stopped_on_errors: ['parada por erros', 'bad'],
   stopped_on_budget: ['parada pelo teto de custo', 'bad'] };
@@ -469,7 +471,7 @@ function renderDetail() {
         a.rowCount != null ? ` · ${a.rowCount} linha(s)` : ''),
       a.query ? h('pre', {}, a.query) : null,
       a.output?.clarificationQuestion ? h('div', {}, h('span', { class: 'muted' }, 'Pergunta do assistente: '), a.output.clarificationQuestion) : null,
-      question ? h('div', { class: 'muted' }, 'Política: ', question.policy === 'reply' ? 'responder com texto fixo' : 'encerrar como esclarecimento',
+      question ? h('div', { class: 'muted' }, 'Política: ', POLICY[question.policy] || question.policy,
         question.reply ? ` · resposta enviada: “${question.reply}”` : ' · ficou sem resposta') : null,
       a.output?.explanation && a.kind !== 'query' ? h('div', { class: 'muted' }, a.output.explanation) : null,
       a.raw ? [h('div', { class: 'muted' }, 'Texto do modelo (fora do contrato):'), h('pre', {}, a.raw)] : null,
@@ -569,7 +571,10 @@ function viewRun() {
       field('Contrato da saída', m.contractVersion), field('API', m.simulated ? 'simulada (sem rede)' : m.apiUrl),
       field('Backend do modelo', m.backend), field('Semente', m.seed), field('Repetições', m.repetitions),
       field('Concorrência', m.concurrency), field('Idiomas', m.languages.join(', ')), field('Paradigmas', m.paradigms.join(', ')),
-      field('Pergunta ao usuário', m.askUser === 'reply' ? 'responder com texto fixo' : 'encerrar como esclarecimento'),
+      field('Pergunta ao usuário', POLICY[m.askUser] || m.askUser),
+      m.hintsSha256 ? field('Dicas', `versão ${m.hintsVersion ?? '?'} · sha256 ${m.hintsSha256.slice(0, 12)}`) : null,
+      m.redoOf ? field('Refaz testes da rodada', m.redoOf) : null,
+      m.selectedUnits ? field('Testes escolhidos', m.total) : null,
       field('Valores de exemplo do MongoDB', m.mongoSampleValues ? 'ligados' : 'desligados'),
       field('Linhas por página', m.rowLimit), field('Restrita às perguntas', m.only.length ? m.only.join(', ') : 'todas'),
       field('Conjunto de perguntas', (m.questionsVersion || 'sem versão') + ' · ' + m.questionsSha256.slice(0, 12)),
