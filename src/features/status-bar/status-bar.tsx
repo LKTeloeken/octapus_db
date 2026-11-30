@@ -9,6 +9,7 @@ import { DB_TYPE_TEXT_COLOR } from '@/lib/db-defaults';
 import { useShortcutLabel } from '@/lib/keybindings/use-shortcuts';
 import { cn } from '@/lib/utils';
 import { useCommandPaletteStore } from '@/stores/command-palette-store';
+import { useUiStore } from '@/stores/ui-store';
 import { useStatusBar } from './use-status-bar';
 
 /** Separador da barra: uma ventosa de 3 px */
@@ -26,6 +27,8 @@ export const StatusBar = memo(() => {
   const status = useStatusBar();
   const paletteKey = useShortcutLabel('app.commandPalette');
   const setPaletteOpen = useCommandPaletteStore(state => state.setOpen);
+  const zoom = useUiStore(state => state.zoom);
+  const setZoom = useUiStore(state => state.setZoom);
   const showMascot =
     status.mascot === 'always' ||
     (status.mascot === 'busy' && status.anyRunning);
@@ -86,6 +89,18 @@ export const StatusBar = memo(() => {
           status.connection && <span className="text-fg-subtle">Pronto</span>
         )}
       </span>
+
+      {zoom !== 1 && (
+        <button
+          type="button"
+          onClick={() => setZoom(1)}
+          aria-label={`Zoom em ${Math.round(zoom * 100)}%. Voltar a 100%`}
+          title="Voltar o zoom a 100%"
+          className="inline-flex cursor-pointer items-center rounded-sm px-1 py-0.5 tabular-nums transition-colors hover:bg-hover hover:text-fg"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+      )}
 
       <button
         type="button"

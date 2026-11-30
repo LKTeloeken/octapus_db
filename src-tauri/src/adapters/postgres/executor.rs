@@ -15,7 +15,7 @@ use crate::models::{
     RowInsert, StatementResult,
 };
 
-use super::util::{get_column_types, quote_ident};
+use super::util::{get_column_types, quote_ident, write_error};
 
 /// Quanto o COUNT espera por uma conexão livre antes de desistir do total.
 const COUNT_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -471,9 +471,7 @@ async fn update_in_tx(
                 .map(|v| v as &(dyn tokio_postgres::types::ToSql + Sync))
                 .collect();
 
-        let affected = tx.execute(&query, &params).await.map_err(|e| {
-            Error::Query(format!("Failed to update row: {e}"))
-        })?;
+        let affected = tx.execute(&query, &params).await.map_err(write_error)?;
 
         total_affected += affected;
     }
@@ -524,9 +522,7 @@ async fn insert_in_tx(
                 .map(|v| v as &(dyn tokio_postgres::types::ToSql + Sync))
                 .collect();
 
-        let affected = tx.execute(&query, &params).await.map_err(|e| {
-            Error::Query(format!("Failed to insert row: {e}"))
-        })?;
+        let affected = tx.execute(&query, &params).await.map_err(write_error)?;
 
         total_affected += affected;
     }
@@ -584,9 +580,7 @@ async fn delete_in_tx(
                 .map(|v| v as &(dyn tokio_postgres::types::ToSql + Sync))
                 .collect();
 
-        let affected = tx.execute(&query, &params).await.map_err(|e| {
-            Error::Query(format!("Failed to delete row: {e}"))
-        })?;
+        let affected = tx.execute(&query, &params).await.map_err(write_error)?;
 
         total_affected += affected;
     }

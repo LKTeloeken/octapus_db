@@ -113,6 +113,11 @@ pub fn run() {
             commands::create_server_group,
             commands::rename_server_group,
             commands::delete_server_group,
+            // Consultas salvas
+            commands::list_saved_queries,
+            commands::create_saved_query,
+            commands::update_saved_query,
+            commands::delete_saved_query,
             // Importar conexões de outros apps
             commands::import_detect_sources,
             commands::import_preview,

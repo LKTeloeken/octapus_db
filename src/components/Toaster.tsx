@@ -2,9 +2,11 @@ import {
   Alert02Icon,
   Cancel01Icon,
   CheckmarkCircle02Icon,
+  Copy01Icon,
   InformationCircleIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import React, { useEffect } from 'react';
 import {
   toast as hotToast,
@@ -47,6 +49,16 @@ function ToastSeal({ toast }: { toast: Toast }) {
       <HugeiconsIcon icon={tone.icon} className="size-4" />
     </span>
   );
+}
+
+/** Copia o texto de um aviso de erro; falha de clipboard não vira outro aviso */
+async function copyToastText(text: string) {
+  try {
+    await writeText(text);
+    hotToast.success('Erro copiado', { duration: 1500 });
+  } catch {
+    // Sem clipboard (permissão negada): o texto continua selecionável
+  }
 }
 
 function useToastLimit() {
@@ -97,9 +109,32 @@ export function CustomToaster(): React.JSX.Element {
           {({ message }) => (
             <div className="group/toast flex w-full items-start gap-2.5">
               <ToastSeal toast={toast} />
-              <div className="min-w-0 flex-1 self-center [&>div]:m-0! [&>div]:justify-start!">
+              {/*
+                Erro de banco chega inteiro (mensagem + DETAIL) e pode ser
+                longo ou um identificador só, sem espaço: quebra em qualquer
+                ponto, respeita as linhas e rola depois de ~6 — o aviso nunca
+                passa da largura nem cobre a tela.
+              */}
+              <div
+                className={cn(
+                  'min-w-0 flex-1 self-center [&>div]:m-0! [&>div]:justify-start!',
+                  toast.type === 'error' &&
+                    'max-h-[120px] overflow-y-auto select-text scrollbar-thin [&>div]:block! [&>div]:[overflow-wrap:anywhere] [&>div]:whitespace-pre-wrap!',
+                )}
+              >
                 {message}
               </div>
+              {toast.type === 'error' && typeof toast.message === 'string' && (
+                <button
+                  type="button"
+                  aria-label="Copiar erro"
+                  title="Copiar erro"
+                  onClick={() => void copyToastText(toast.message as string)}
+                  className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
+                >
+                  <HugeiconsIcon icon={Copy01Icon} className="size-3.5" />
+                </button>
+              )}
               {toast.type !== 'loading' && (
                 <button
                   type="button"

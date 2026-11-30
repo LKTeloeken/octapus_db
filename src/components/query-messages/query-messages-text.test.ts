@@ -44,6 +44,8 @@ describe('texto copiado do log de mensagens', () => {
     const entry = (id: string, texts: string[]) => ({
       id,
       startedAt: 0,
+      finishedAt: 0,
+      status: 'done' as const,
       query: 'select 1',
       messages: texts.map(text => message({ message: text })),
     });

@@ -14,6 +14,9 @@ export default tseslint.config(
     ignores: [
       'dist',
       'src-tauri',
+      // Sobras de outras branches no disco (ver .gitignore)
+      'target',
+      'experiment',
       'node_modules',
       'perf',
       'playwright-report',

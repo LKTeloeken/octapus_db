@@ -1,3 +1,7 @@
+import type {
+  SavedQuery,
+  SavedQueryInput,
+} from '@/api/types/saved-query.types';
 import { Channel } from '@tauri-apps/api/core';
 import { RustCommand } from '@/api/commands';
 import type { TableDataRequest } from '@/api/types/browse.types';
@@ -660,6 +664,81 @@ const DEFAULT_SETTINGS: AppSettings = {
   pgToolsDir: null,
   assistantAutoExecute: false,
   keybindings: {},
+};
+
+/** Consultas salvas do mock: em memória, com duas de exemplo */
+let savedQueries: SavedQuery[] = [
+  {
+    id: 1,
+    name: 'Pedidos recentes',
+    query: 'SELECT *\nFROM pedidos\nORDER BY id DESC\nLIMIT 50;',
+    dbType: 'postgres',
+    serverId: null,
+    database: null,
+    createdAt: 1_760_000_000,
+    updatedAt: 1_760_000_000,
+  },
+  {
+    id: 2,
+    name: 'Sessões ativas',
+    query: 'SCAN 0 MATCH session:* COUNT 100',
+    dbType: 'redis',
+    serverId: null,
+    database: null,
+    createdAt: 1_759_000_000,
+    updatedAt: 1_759_000_000,
+  },
+];
+let nextSavedQueryId = 3;
+
+/** Mesmas regras do Rust (`storage/repositories/saved_queries.rs`) */
+const validSavedQuery = (input: SavedQueryInput) => {
+  const name = input.name.trim();
+  if (!name) throw 'Invalid state: O nome da consulta não pode ficar vazio';
+  if (!input.query.trim())
+    throw 'Invalid state: Não há consulta para salvar: o editor está vazio';
+  return {
+    name,
+    query: input.query,
+    dbType: input.dbType,
+    serverId: input.serverId ?? null,
+    database: input.database ?? null,
+  };
+};
+
+const savedQueryHandlers: Record<string, MockHandler> = {
+  [RustCommand.ListSavedQueries]: (): SavedQuery[] =>
+    [...savedQueries].sort((a, b) => b.updatedAt - a.updatedAt || b.id - a.id),
+
+  [RustCommand.CreateSavedQuery]: ({ input }: Args): SavedQuery => {
+    const now = Math.floor(Date.now() / 1000);
+    const saved: SavedQuery = {
+      id: nextSavedQueryId++,
+      ...validSavedQuery(input as SavedQueryInput),
+      createdAt: now,
+      updatedAt: now,
+    };
+    savedQueries.push(saved);
+    return saved;
+  },
+
+  [RustCommand.UpdateSavedQuery]: ({ id, input }: Args): SavedQuery => {
+    const current = savedQueries.find(item => item.id === id);
+    if (!current) throw `Not found: Saved query with id ${id} not found`;
+    const updated: SavedQuery = {
+      ...current,
+      ...validSavedQuery(input as SavedQueryInput),
+      updatedAt: Math.floor(Date.now() / 1000),
+    };
+    savedQueries = savedQueries.map(item => (item.id === id ? updated : item));
+    return updated;
+  },
+
+  [RustCommand.DeleteSavedQuery]: ({ id }: Args): void => {
+    if (!savedQueries.some(item => item.id === id))
+      throw `Not found: Saved query with id ${id} not found`;
+    savedQueries = savedQueries.filter(item => item.id !== id);
+  },
 };
 
 const settingsHandlers: Record<string, MockHandler> = {
@@ -1490,6 +1569,7 @@ export const handlers: Record<string, MockHandler> = {
   ...exportHandlers,
   ...sessionHandlers,
   ...settingsHandlers,
+  ...savedQueryHandlers,
   ...pgToolsHandlers,
   ...backupHandlers,
   ...queryHandlers,

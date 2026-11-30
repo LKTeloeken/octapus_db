@@ -1,5 +1,8 @@
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
+  Bookmark02Icon,
+  BookmarkAdd02Icon,
+  FolderOpenIcon,
   PlayIcon,
   ServerStack01Icon,
   StopIcon,
@@ -8,6 +11,7 @@ import { memo, useEffect, useRef, useState, type FC } from 'react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Spinner } from '@/components/ui/spinner';
+import { Tooltip } from '@/components/ui/tooltip/tooltip';
 import { DB_TYPE_TEXT_COLOR } from '@/lib/db-defaults';
 import { useShortcutLabel } from '@/lib/keybindings/use-shortcuts';
 import { cn } from '@/lib/utils';
@@ -41,8 +45,13 @@ export const QueryEditorToolbar: FC<QueryEditorToolbarProps> = memo(
     serverName,
     database,
     dbType,
+    onSaveQuery,
+    onOpenSavedQueries,
+    isSavedQuery = false,
   }) => {
     const runKey = useShortcutLabel('editor.run');
+    const saveQueryKey = useShortcutLabel('queries.save');
+    const openSavedKey = useShortcutLabel('queries.open');
     const jets = useInkJets(isLoading);
 
     return (
@@ -101,9 +110,49 @@ export const QueryEditorToolbar: FC<QueryEditorToolbarProps> = memo(
 
         <span className="flex-1" />
 
-        <span className="shrink-0 pr-1 text-small text-fg-subtle @max-xl:hidden">
+        <span className="shrink-0 pr-1 text-small text-fg-subtle @max-3xl:hidden">
           Seleção executa só o trecho
         </span>
+
+        {onOpenSavedQueries && (
+          <Tooltip
+            content={
+              openSavedKey
+                ? `Consultas salvas (${openSavedKey})`
+                : 'Consultas salvas'
+            }
+            position="bottom"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Consultas salvas"
+              onClick={onOpenSavedQueries}
+            >
+              <HugeiconsIcon icon={FolderOpenIcon} />
+            </Button>
+          </Tooltip>
+        )}
+        {onSaveQuery && (
+          <Tooltip
+            content={
+              (isSavedQuery ? 'Salvar a consulta' : 'Salvar como consulta') +
+              (saveQueryKey ? ` (${saveQueryKey})` : '')
+            }
+            position="bottom"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Salvar consulta"
+              onClick={onSaveQuery}
+            >
+              <HugeiconsIcon
+                icon={isSavedQuery ? Bookmark02Icon : BookmarkAdd02Icon}
+              />
+            </Button>
+          </Tooltip>
+        )}
       </div>
     );
   },

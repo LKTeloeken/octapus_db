@@ -11,6 +11,9 @@ import { AssistantShortcutsHost } from '@/features/assistant/assistant-shortcuts
 import { BackupDialogs } from '@/features/backup/backup-dialogs';
 import { BackupJobs } from '@/features/backup/backup-jobs';
 import { CommandPalette } from '@/features/command-palette/command-palette';
+import { SavedQueriesHost } from '@/features/saved-queries/saved-queries-host';
+import { ZoomHost } from '@/features/zoom/zoom-host';
+import { NewQueryDialog } from '@/features/new-query-dialog/new-query-dialog';
 import { QueryTabs } from '@/features/query-tabs/query-tabs';
 import { Sidebar } from '@/features/sidebar/sidebar';
 import { UpdateNotifier } from '@/features/update-notifier/update-notifier';
@@ -171,8 +174,11 @@ const App = () => {
           )}
 
           <KeybindingsSync />
+          <ZoomHost />
           <WebviewDiagnostics />
           <CommandPalette />
+          <NewQueryDialog />
+          <SavedQueriesHost />
           <AssistantShortcutsHost />
           <BackupDialogs />
           <CustomToaster />

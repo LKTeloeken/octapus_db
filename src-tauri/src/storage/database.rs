@@ -60,6 +60,19 @@ pub fn init_storage<P: AsRef<Path>>(db_path: P) -> Result<Connection> {
             token       TEXT NOT NULL,
             created_at  INTEGER NOT NULL
         );
+
+        -- Consultas salvas para reusar. O servidor de origem é só sugestão de
+        -- onde abrir: excluí-lo não leva a consulta junto.
+        CREATE TABLE IF NOT EXISTS saved_queries (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            name          TEXT NOT NULL,
+            query         TEXT NOT NULL,
+            db_type       TEXT NOT NULL DEFAULT 'postgres',
+            server_id     INTEGER REFERENCES servers(id) ON DELETE SET NULL,
+            database_name TEXT,
+            created_at    INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+            updated_at    INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+        );
         "#,
     )?;
 

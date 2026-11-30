@@ -198,6 +198,8 @@ export interface UseResultsTableReturn {
   removeSelected: RemoveSelectedFn;
   discardChanges: DiscardChangesFn;
   save: SaveFn;
+  /** Gravando as pendências no banco */
+  isSaving: boolean;
   changesCount: number;
   addedCount: number;
   removedCount: number;

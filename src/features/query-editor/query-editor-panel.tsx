@@ -15,9 +15,12 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
+import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { BottomTab } from '@/stores/query-results-store';
 import { useColumnDefaults } from '@/queries/use-column-defaults';
+import { useSaveQuery } from '@/features/saved-queries/use-save-query';
+import { useSavedQueriesDialogStore } from '@/stores/saved-queries-dialog-store';
 import { useTabsStore } from '@/stores/tabs-store';
 import { useQueryRunner } from './use-query-runner';
 import type { QueryEditorPanelProps } from './query-editor-panel.types';
@@ -54,6 +57,16 @@ export const QueryEditorPanel = memo(({ tab }: QueryEditorPanelProps) => {
   // O Executar da toolbar pede ao editor o mesmo trecho do Mod-Enter.
   const editorRef = useRef<QueryEditorHandle>(null);
   const runFromToolbar = useCallback(() => editorRef.current?.run(), []);
+
+  // Consultas salvas: os mesmos caminhos dos atalhos (`queries.*`)
+  const saveQuery = useSaveQuery();
+  const openSavedQueriesDialog = useSavedQueriesDialogStore(
+    state => state.open,
+  );
+  const openSavedQueries = useCallback(
+    () => openSavedQueriesDialog({ kind: 'open' }),
+    [openSavedQueriesDialog],
+  );
 
   const setQueryHiddenColumns = useTabsStore(
     state => state.setQueryHiddenColumns,
@@ -108,6 +121,9 @@ export const QueryEditorPanel = memo(({ tab }: QueryEditorPanelProps) => {
               serverName={serverName}
               database={tab.database}
               dbType={dbType}
+              onSaveQuery={saveQuery}
+              onOpenSavedQueries={openSavedQueries}
+              isSavedQuery={tab.savedQueryId != null}
             />
             <QueryEditor
               ref={editorRef}
@@ -151,6 +167,12 @@ export const QueryEditorPanel = memo(({ tab }: QueryEditorPanelProps) => {
                 <TabsTrigger value="results">Resultados</TabsTrigger>
                 <TabsTrigger value="messages">
                   Mensagens
+                  {isRunning && (
+                    <Spinner
+                      aria-label="Executando"
+                      className="size-3.5 text-biolume"
+                    />
+                  )}
                   {unreadMessages > 0 && (
                     <Badge className="h-[18px] px-1.5">{unreadMessages}</Badge>
                   )}
@@ -211,6 +233,8 @@ export const QueryEditorPanel = memo(({ tab }: QueryEditorPanelProps) => {
                 className="flex-1 min-h-0"
                 entries={log}
                 onClear={clearLog}
+                onCancel={cancelRun}
+                isCancelling={isCancelling}
               />
             </TabsContent>
           </Tabs>

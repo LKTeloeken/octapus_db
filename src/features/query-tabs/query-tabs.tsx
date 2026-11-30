@@ -184,6 +184,7 @@ export const QueryTabs = memo(() => {
     toggleAssistant,
   } = useQueryTabs();
   const paletteKey = useShortcutLabel('app.commandPalette');
+  const newQueryKey = useShortcutLabel('tabs.newQuery');
   const assistantKey = useShortcutLabel('assistant.togglePanel');
 
   const assistantButton = assistantAvailable && (
@@ -228,6 +229,18 @@ export const QueryTabs = memo(() => {
                 Buscar tabelas
               </span>
               {paletteKey && <Kbd>{paletteKey}</Kbd>}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="justify-between"
+              onClick={newQueryTab}
+            >
+              <span className="flex items-center gap-2">
+                <HugeiconsIcon icon={Add01Icon} />
+                Nova consulta
+              </span>
+              {newQueryKey && <Kbd>{newQueryKey}</Kbd>}
             </Button>
             {assistantAvailable && !assistantOpen && (
               <Button
@@ -359,13 +372,15 @@ export const QueryTabs = memo(() => {
           onSelect={setActiveTab}
         />
 
-        <Tooltip content="Nova consulta neste banco" position="bottom">
+        <Tooltip
+          content={withShortcut('Nova consulta neste banco', newQueryKey)}
+          position="bottom"
+        >
           <Button
             variant="ghost"
             size="icon"
             aria-label="Nova consulta"
             onClick={newQueryTab}
-            disabled={!activeTab}
           >
             <HugeiconsIcon icon={Add01Icon} />
           </Button>

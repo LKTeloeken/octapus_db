@@ -13,9 +13,15 @@ export interface EditorRun {
 }
 
 /** Um bloco do log: uma execução e tudo que o banco disse durante ela. */
+/** Como a execução terminou; `running` enquanto o banco ainda responde */
+export type QueryLogStatus = 'running' | 'done' | 'error' | 'cancelled';
+
 export interface QueryLogEntry {
   id: string;
   startedAt: number;
+  /** null enquanto roda */
+  finishedAt: number | null;
+  status: QueryLogStatus;
   query: string;
   messages: QueryMessage[];
 }
@@ -52,6 +58,12 @@ interface QueryResultsState {
     tabId: string,
     entryId: string,
     messages: QueryMessage[],
+  ) => void;
+  /** Fecha a entrada com o desfecho; some sem efeito se o log foi limpo */
+  finishLogEntry: (
+    tabId: string,
+    entryId: string,
+    status: Exclude<QueryLogStatus, 'running'>,
   ) => void;
   clearLog: (tabId: string) => void;
 
@@ -115,7 +127,14 @@ export const useQueryResultsStore = create<QueryResultsState>(set => ({
       const entries = state.logs.get(tabId) ?? [];
       const next = [
         ...entries,
-        { id, startedAt: Date.now(), query, messages: [] },
+        {
+          id,
+          startedAt: Date.now(),
+          finishedAt: null,
+          status: 'running' as const,
+          query,
+          messages: [],
+        },
       ].slice(-MAX_ENTRIES_PER_TAB);
 
       return { logs: new Map(state.logs).set(tabId, next) };
@@ -157,6 +176,18 @@ export const useQueryResultsStore = create<QueryResultsState>(set => ({
         logs,
         seenCounts: new Map(state.seenCounts).set(tabId, countMessages(next)),
       };
+    });
+  },
+
+  finishLogEntry: (tabId, entryId, status) => {
+    set(state => {
+      const entries = state.logs.get(tabId);
+      const index = entries?.findIndex(entry => entry.id === entryId) ?? -1;
+      if (!entries || index === -1) return state;
+
+      const next = [...entries];
+      next[index] = { ...entries[index], status, finishedAt: Date.now() };
+      return { logs: new Map(state.logs).set(tabId, next) };
     });
   },
 

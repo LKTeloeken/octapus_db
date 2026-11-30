@@ -9,6 +9,7 @@ import { useServers } from '@/queries/use-servers';
 import { useAssistantStore } from '@/stores/assistant-store';
 import { useCommandPaletteStore } from '@/stores/command-palette-store';
 import { useGridSearchStore } from '@/stores/grid-search-store';
+import { useNewQueryDialogStore } from '@/stores/new-query-dialog-store';
 import { usePendingChangesStore } from '@/stores/pending-changes-store';
 import { useQueryResultsStore } from '@/stores/query-results-store';
 import { useActiveTab, useTabsStore } from '@/stores/tabs-store';
@@ -26,6 +27,7 @@ export const useQueryTabs = () => {
   const clearRun = useQueryResultsStore(state => state.clearRun);
   const clearGridSearch = useGridSearchStore(state => state.clear);
   const setPaletteOpen = useCommandPaletteStore(state => state.setOpen);
+  const setNewQueryDialogOpen = useNewQueryDialogStore(state => state.setOpen);
   const { data: servers } = useServers();
 
   const activeTab = useActiveTab();
@@ -132,15 +134,19 @@ export const useQueryTabs = () => {
     return () => observer.disconnect();
   }, [activeTabId, tabsList.length]);
 
-  // "+" da barra: nova consulta no mesmo servidor/banco da aba ativa.
+  // "+" da barra e Cmd/Ctrl+T: nova consulta no mesmo servidor/banco da aba
+  // ativa. Sem aba de onde herdar, o diálogo pergunta onde.
   const newQueryTab = useCallback(() => {
-    if (!activeTab) return;
+    if (!activeTab) {
+      setNewQueryDialogOpen(true);
+      return;
+    }
     openQueryTab({
       serverId: activeTab.serverId,
       database: activeTab.database,
       schema: activeTab.schema,
     });
-  }, [activeTab, openQueryTab]);
+  }, [activeTab, openQueryTab, setNewQueryDialogOpen]);
 
   const openPalette = useCallback(() => setPaletteOpen(true), [setPaletteOpen]);
 
@@ -161,6 +167,7 @@ export const useQueryTabs = () => {
     'tabs.close': () => {
       if (activeTabId) closeTab(activeTabId);
     },
+    'tabs.newQuery': newQueryTab,
     'tabs.goto1': gotoTab(0),
     'tabs.goto2': gotoTab(1),
     'tabs.goto3': gotoTab(2),

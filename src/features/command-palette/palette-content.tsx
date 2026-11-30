@@ -18,6 +18,7 @@ import {
   DB_TYPE_TEXT_COLOR,
 } from '@/lib/db-defaults';
 import { useShortcutLabel } from '@/lib/keybindings/use-shortcuts';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { cn } from '@/lib/utils';
 import type {
   PaletteItem,
@@ -31,6 +32,8 @@ import { usePaletteNavigation } from './use-palette-navigation';
 const ITEM_HEIGHT = 44;
 const HEADER_HEIGHT = 30;
 const OVERSCAN = 12;
+/** Pausa na digitação antes de o polvo do "nenhum resultado" aparecer */
+const MASCOT_DELAY_MS = 400;
 
 interface PaletteContentProps {
   query: string;
@@ -94,6 +97,14 @@ export function PaletteContent({
   const parentRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const mascot = useUiStore(state => state.mascot);
+  // O polvo do "nenhum resultado" só entra depois de uma pausa na digitação:
+  // a cada tecla a busca vai e volta, e sem a espera ele remontava (e
+  // repetia a animação) a cada letra. Uma vez em cena, continua parado
+  // enquanto a pessoa segue digitando sem achar nada.
+  const showMascot = useDebouncedValue(
+    !hasResults && !isSearching && query.trim() !== '',
+    MASCOT_DELAY_MS,
+  );
 
   // Um item reescreveu a busca (`.orders`, `tenant_42.`): o cursor vai para
   // onde o usuário continua digitando
@@ -189,7 +200,7 @@ export function PaletteContent({
       >
         {!hasResults ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center text-body text-fg-subtle">
-            {query.trim() && !isSearching && mascot !== 'never' && (
+            {query.trim() && showMascot && mascot !== 'never' && (
               <OctapusAnimated
                 scene="scratch"
                 className="size-10 text-tinta-text"

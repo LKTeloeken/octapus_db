@@ -5,6 +5,7 @@ import { useHiddenColumnsReset } from '@/components/column-selector/use-hidden-c
 import { sqlFragmentContext } from '@/components/query-editor/query-editor/sql-completion/sql-fragment-context';
 import type { SaveRowChanges } from '@/components/results-table/results-table.types';
 import { usePendingChangesGuard } from '@/components/results-table/use-pending-changes-guard';
+import { errorMessage } from '@/lib/error-message';
 import { useShortcuts } from '@/lib/keybindings/use-shortcuts';
 import { persistRowChanges } from '@/lib/persist-row-changes';
 import {
@@ -107,7 +108,7 @@ export const useTableBrowser = (tab: BrowseTab) => {
         });
         toast.success(`${affected} linhas alteradas`);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
+        toast.error(errorMessage(error));
         throw error; // let ResultsTable keep the pending changes for retry
       }
     },

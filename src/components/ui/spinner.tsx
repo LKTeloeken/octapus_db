@@ -19,19 +19,24 @@ function Spinner({ className, ...props }: React.ComponentProps<'span'>) {
     <span
       role="status"
       aria-label="Carregando"
-      className={cn(
-        'inline-flex size-4 shrink-0 items-end justify-center gap-[6%] pb-[18%]',
-        className,
-      )}
+      className={cn('inline-flex size-4 shrink-0', className)}
       {...props}
     >
-      {SUCKERS.map(({ lift, delay }) => (
-        <span
-          key={delay}
-          className="aspect-square w-[15%] animate-suck rounded-full bg-current motion-reduce:animate-pulse"
-          style={{ marginBottom: lift, animationDelay: delay }}
-        />
-      ))}
+      {/*
+        O arco fica num invólucro: `%` de padding e margem contam sobre a
+        largura do bloco que contém o elemento. Direto no span de fora, esse
+        bloco era o pai do spinner — numa linha larga (barra de status, aba)
+        o padding passava de 100 px e as ventosas saíam da caixa.
+      */}
+      <span className="flex size-full items-end justify-center gap-[6%] pb-[18%]">
+        {SUCKERS.map(({ lift, delay }) => (
+          <span
+            key={delay}
+            className="aspect-square w-[15%] animate-suck rounded-full bg-current motion-reduce:animate-pulse"
+            style={{ marginBottom: lift, animationDelay: delay }}
+          />
+        ))}
+      </span>
     </span>
   );
 }

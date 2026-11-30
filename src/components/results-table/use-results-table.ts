@@ -1,6 +1,7 @@
 import type { EditableInfo, QueryColumnInfo } from '@/api/types/query.types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShortcuts } from '@/lib/keybindings/use-shortcuts';
+import { useActivityStore } from '@/stores/activity-store';
 import type { CopiedCell, CopiedRows } from '@/stores/grid-clipboard-store';
 import {
   columnsSignature,
@@ -612,7 +613,16 @@ const useResultsTable = (
   const removedCount = removedRowKeys.size;
   const pendingCount = changesCount + addedCount + removedCount;
 
+  const setTabRunning = useActivityStore(state => state.setRunning);
+
+  // Gravando: a barra de pendências mostra o andamento e a aba acende o sinal
+  // de vida. O ref barra o segundo Cmd+S antes de o estado chegar à tela.
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
+
   const save = useCallback(async () => {
+    if (savingRef.current) return;
+
     const { edits, inserts, deletes } = buildSaveRowChanges(
       { changes, addedRows, removedRowKeys },
       columns,
@@ -622,6 +632,9 @@ const useResultsTable = (
       return;
     }
 
+    savingRef.current = true;
+    setIsSaving(true);
+    setTabRunning(scopeId, true);
     try {
       await onSave({ edits, inserts, deletes });
       // React Query keeps the columns reference stable across a refetch, so the
@@ -636,6 +649,10 @@ const useResultsTable = (
       clearSelection();
     } catch {
       // Keep the pending changes highlighted so the user can retry.
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+      setTabRunning(scopeId, false);
     }
   }, [
     changes,
@@ -647,9 +664,13 @@ const useResultsTable = (
     scopeId,
     clearSelection,
     setFocusedCell,
+    setTabRunning,
   ]);
 
   const discardChanges = useCallback(() => {
+    // Descartar no meio da gravação deixaria a grade sem as pendências que o
+    // banco ainda pode recusar
+    if (savingRef.current) return;
     clearPending(scopeId);
     setActiveCell(null);
     setFocusedCell(null);
@@ -735,6 +756,7 @@ const useResultsTable = (
     removeSelected,
     discardChanges,
     save,
+    isSaving,
     changesCount,
     addedCount,
     removedCount,

@@ -7,6 +7,25 @@ pub fn quote_ident(ident: &str) -> String {
     format!("\"{}\"", ident.replace('"', "\"\""))
 }
 
+/// Erro do servidor ao gravar pela grade (INSERT/UPDATE/DELETE): a mensagem
+/// do Postgres com o `DETAIL` ("Key (id)=(1) already exists."), que é o que
+/// diz qual linha esbarrou na restrição. O `Display` do tokio-postgres é só
+/// "db error". Só para ação do próprio usuário: o caminho do assistente usa
+/// `read_only::db_error`, sem o `DETAIL` (RN-10).
+pub fn write_error(error: tokio_postgres::Error) -> Error {
+    match error.as_db_error() {
+        Some(db) => Error::Query(with_detail(db.message(), db.detail())),
+        None => error.into(),
+    }
+}
+
+fn with_detail(message: &str, detail: Option<&str>) -> String {
+    match detail.map(str::trim).filter(|detail| !detail.is_empty()) {
+        Some(detail) => format!("{message}\nDETAIL: {detail}"),
+        None => message.to_string(),
+    }
+}
+
 /// Metadata for a single table column, in physical (`attnum`) order.
 pub struct ColumnMeta {
     pub name: String,
@@ -41,9 +60,7 @@ pub async fn get_columns_ordered(
             &[&schema, &table],
         )
         .await
-        .map_err(|e| {
-            Error::Query(format!("Failed to fetch column types: {e}"))
-        })?;
+        .map_err(write_error)?;
 
     let columns: Vec<ColumnMeta> = rows
         .iter()
@@ -76,4 +93,26 @@ pub async fn get_column_types(
         .into_iter()
         .map(|c| (c.name, c.format_type))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_error_message_carries_the_detail() {
+        assert_eq!(
+            with_detail(
+                "duplicate key value violates unique constraint \"users_pkey\"",
+                Some("Key (id)=(1) already exists."),
+            ),
+            "duplicate key value violates unique constraint \"users_pkey\"\nDETAIL: Key (id)=(1) already exists.",
+        );
+    }
+
+    #[test]
+    fn write_error_message_without_detail_is_just_the_message() {
+        assert_eq!(with_detail("permission denied for table users", None), "permission denied for table users");
+        assert_eq!(with_detail("permission denied for table users", Some("  ")), "permission denied for table users");
+    }
 }

@@ -4,6 +4,7 @@ import { hasErrorCode } from '@/api/client';
 import type { QueryColumnInfo, QueryMessage } from '@/api/types/query.types';
 import type { SaveRowChanges } from '@/components/results-table/results-table.types';
 import { usePendingChangesGuard } from '@/components/results-table/use-pending-changes-guard';
+import { errorMessage } from '@/lib/error-message';
 import { persistRowChanges } from '@/lib/persist-row-changes';
 import {
   useApplyRowEdits,
@@ -49,6 +50,7 @@ export const useQueryRunner = (tab: QueryTab) => {
   );
   const startLogEntry = useQueryResultsStore(state => state.startLogEntry);
   const appendMessages = useQueryResultsStore(state => state.appendMessages);
+  const finishLogEntry = useQueryResultsStore(state => state.finishLogEntry);
   const clearLogInStore = useQueryResultsStore(state => state.clearLog);
   const setBottomTabInStore = useQueryResultsStore(state => state.setBottomTab);
 
@@ -98,6 +100,7 @@ export const useQueryRunner = (tab: QueryTab) => {
       let pending: QueryMessage[] = [];
       let frame: number | null = null;
       let sawDbError = false;
+      let outcome: 'done' | 'error' | 'cancelled' = 'done';
 
       const flush = () => {
         frame = null;
@@ -130,6 +133,7 @@ export const useQueryRunner = (tab: QueryTab) => {
         // Cancelada a pedido: fica o registro no log, sem cara de falha, e o
         // grid segue com o resultado anterior
         if (hasErrorCode(error, 'CANCELLED')) {
+          outcome = 'cancelled';
           pending.push({
             kind: 'status',
             severity: 'STATUS',
@@ -145,7 +149,8 @@ export const useQueryRunner = (tab: QueryTab) => {
           return;
         }
 
-        const message = error instanceof Error ? error.message : String(error);
+        outcome = 'error';
+        const message = errorMessage(error);
         toast.error(message);
 
         // Falha fora do banco (conexão, adapter) não passa pelo canal, então
@@ -171,6 +176,7 @@ export const useQueryRunner = (tab: QueryTab) => {
         if (runningQueryId.current === queryId) runningQueryId.current = null;
         if (frame !== null) cancelAnimationFrame(frame);
         flush();
+        finishLogEntry(tab.id, entryId, outcome);
       }
     },
     [
@@ -182,6 +188,7 @@ export const useQueryRunner = (tab: QueryTab) => {
       setRun,
       startLogEntry,
       appendMessages,
+      finishLogEntry,
       setBottomTabInStore,
     ],
   );
@@ -193,8 +200,7 @@ export const useQueryRunner = (tab: QueryTab) => {
     requestCancel(
       { serverId: tab.serverId, database: tab.database, queryId },
       {
-        onError: error =>
-          toast.error(error instanceof Error ? error.message : String(error)),
+        onError: error => toast.error(errorMessage(error)),
       },
     );
   }, [tab.serverId, tab.database, requestCancel]);
@@ -218,7 +224,7 @@ export const useQueryRunner = (tab: QueryTab) => {
       });
       appendRows(tab.id, page);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      toast.error(errorMessage(error));
     } finally {
       setIsLoadingMore(false);
     }
@@ -270,7 +276,7 @@ export const useQueryRunner = (tab: QueryTab) => {
         toast.success(`${affected} linhas alteradas`);
         await executeRun(run.query);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : String(error));
+        toast.error(errorMessage(error));
         throw error; // let ResultsTable keep the pending changes for retry
       }
     },

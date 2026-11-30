@@ -24,6 +24,8 @@ interface UiState {
   mascot: MascotMode;
   /** Listras alternadas na grade */
   zebra: boolean;
+  /** Zoom da janela inteira: 1 = 100% (Cmd/Ctrl + e −) */
+  zoom: number;
   setTheme: (theme: Theme) => void;
   setAccent: (accent: Accent) => void;
   setDensity: (density: Density) => void;
@@ -31,7 +33,18 @@ interface UiState {
   setMonoFont: (font: MonoFont) => void;
   setMascot: (mode: MascotMode) => void;
   setZebra: (zebra: boolean) => void;
+  setZoom: (zoom: number) => void;
 }
+
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 2;
+export const ZOOM_STEP = 0.1;
+
+/** Zoom válido: dentro dos limites e em passos de 10% (sem o lixo do float) */
+export const clampZoom = (zoom: number) =>
+  Number.isFinite(zoom)
+    ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 10) / 10))
+    : 1;
 
 export const useUiStore = create<UiState>()(
   persist(
@@ -43,6 +56,7 @@ export const useUiStore = create<UiState>()(
       monoFont: 'geist',
       mascot: 'busy',
       zebra: false,
+      zoom: 1,
       setTheme: theme => set({ theme }),
       setAccent: accent => set({ accent }),
       setDensity: density => set({ density }),
@@ -50,6 +64,7 @@ export const useUiStore = create<UiState>()(
       setMonoFont: monoFont => set({ monoFont }),
       setMascot: mascot => set({ mascot }),
       setZebra: zebra => set({ zebra }),
+      setZoom: zoom => set({ zoom: clampZoom(zoom) }),
     }),
     {
       name: 'octapus-ui',

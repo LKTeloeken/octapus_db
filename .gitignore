@@ -52,3 +52,9 @@ test-results/
 # Medições de desempenho (perf/catalog): dados brutos de cada máquina, regerados
 # pelos testes `perf::` e `pnpm perf:front` — os relatórios (*.md) ficam versionados
 perf/catalog/results/
+
+# Pastas de outras branches que sobram no disco ao trocar para esta: a saída
+# do Cargo na raiz (workspace de feat/core-cli) e o executor de experimentos
+# (feat/experiment-runner). Não pertencem a esta linha do código.
+/target/
+/experiment/

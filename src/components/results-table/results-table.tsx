@@ -149,6 +149,7 @@ export const ResultsTable = memo(
       addRow,
       discardChanges,
       save,
+      isSaving,
       changesCount,
       addedCount,
       removedCount,
@@ -910,6 +911,7 @@ export const ResultsTable = memo(
                 changesCount={changesCount}
                 addedCount={addedCount}
                 removedCount={removedCount}
+                isSaving={isSaving}
                 onDiscard={discardChanges}
                 onSave={save}
               />

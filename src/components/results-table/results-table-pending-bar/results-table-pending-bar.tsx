@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { Spinner } from '@/components/ui/spinner';
 import { useShortcutLabel } from '@/lib/keybindings/use-shortcuts';
 import type { ResultsTablePendingBarProps } from './results-table-pending-bar.types';
 
@@ -21,6 +22,7 @@ export const ResultsTablePendingBar = memo(
     changesCount,
     addedCount,
     removedCount,
+    isSaving = false,
     onDiscard,
     onSave,
   }: ResultsTablePendingBarProps) => {
@@ -30,6 +32,7 @@ export const ResultsTablePendingBar = memo(
     return (
       <div
         role="status"
+        aria-busy={isSaving}
         className="glass pointer-events-auto flex h-11 items-center gap-2.5 rounded-lg pr-1.5 pl-3.5 animate-in fade-in-0 slide-in-from-bottom-3 duration-240 ease-out"
       >
         <span className="text-body font-medium whitespace-nowrap text-fg">
@@ -54,13 +57,27 @@ export const ResultsTablePendingBar = memo(
           </Badge>
         )}
         <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
-        <Button variant="ghost" size="sm" onClick={onDiscard}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isSaving}
+          onClick={onDiscard}
+        >
           <HugeiconsIcon icon={Undo02Icon} />
           Descartar
         </Button>
-        <Button size="sm" onClick={onSave}>
-          Salvar
-          {saveKey && <Kbd variant="inverse">{saveKey}</Kbd>}
+        <Button size="sm" disabled={isSaving} onClick={onSave}>
+          {isSaving ? (
+            <>
+              <Spinner className="size-3.5" />
+              Salvando…
+            </>
+          ) : (
+            <>
+              Salvar
+              {saveKey && <Kbd variant="inverse">{saveKey}</Kbd>}
+            </>
+          )}
         </Button>
       </div>
     );

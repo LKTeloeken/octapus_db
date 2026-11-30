@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button';
+import { Add01Icon, MinusSignIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
 import {
   Select,
   SelectContent,
@@ -216,6 +219,41 @@ export function AppearanceSection() {
             ))}
           </SelectContent>
         </Select>
+      </SettingRow>
+
+      <SettingRow
+        label="Zoom"
+        description="Aumenta ou diminui a janela inteira. Também pelos atalhos de zoom."
+      >
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Diminuir o zoom"
+            disabled={!appearance.canZoomOut}
+            onClick={appearance.zoomOut}
+          >
+            <HugeiconsIcon icon={MinusSignIcon} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="w-12 tabular-nums"
+            aria-label="Voltar o zoom a 100%"
+            onClick={appearance.resetZoom}
+          >
+            {Math.round(appearance.zoom * 100)}%
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Aumentar o zoom"
+            disabled={!appearance.canZoomIn}
+            onClick={appearance.zoomIn}
+          >
+            <HugeiconsIcon icon={Add01Icon} />
+          </Button>
+        </div>
       </SettingRow>
 
       <SettingRow
