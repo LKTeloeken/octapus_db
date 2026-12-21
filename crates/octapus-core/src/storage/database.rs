@@ -27,7 +27,7 @@ const WAL_RETRY_EVERY: Duration = Duration::from_millis(15);
 ///   ou coluna nova, sempre com padrão): o antigo abre e segue.
 /// - **major** sobe quando o antigo não pode mais mexer no arquivo (coluna
 ///   removida, significado trocado): ele recusa abrir, com erro claro.
-pub const SCHEMA_VERSION: i32 = 1_000;
+pub const SCHEMA_VERSION: i32 = 1_001;
 
 pub fn init_storage<P: AsRef<Path>>(db_path: P) -> Result<Connection> {
     let mut conn = Connection::open(db_path)?;
@@ -94,6 +94,19 @@ pub fn init_storage<P: AsRef<Path>>(db_path: P) -> Result<Connection> {
             api_url     TEXT NOT NULL,
             token       TEXT NOT NULL,
             created_at  INTEGER NOT NULL
+        );
+
+        -- Consultas salvas para reusar. O servidor de origem é só sugestão de
+        -- onde abrir: excluí-lo não leva a consulta junto.
+        CREATE TABLE IF NOT EXISTS saved_queries (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            name          TEXT NOT NULL,
+            query         TEXT NOT NULL,
+            db_type       TEXT NOT NULL DEFAULT 'postgres',
+            server_id     INTEGER REFERENCES servers(id) ON DELETE SET NULL,
+            database_name TEXT,
+            created_at    INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+            updated_at    INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
         );
         "#,
     )?;

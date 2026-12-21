@@ -2,6 +2,7 @@ import {
   activeWorkspaceTab,
   closeTabDialog,
   columnHeader,
+  sortButton,
   expect,
   grid,
   mod,
@@ -172,7 +173,7 @@ test.describe('abrir, trocar e fechar abas', () => {
     await expect(closeTabDialog(page)).toHaveCount(0);
 
     await page.keyboard.press(mod('w'));
-    await expect(page.getByText('Nenhuma aba aberta')).toBeVisible();
+    await expect(page.getByText('Nada por aqui ainda')).toBeVisible();
     await expect(closeTabDialog(page)).toHaveCount(0);
   });
 
@@ -244,7 +245,7 @@ test.describe('abrir, trocar e fechar abas', () => {
     await openApp(page, { tabs: [RASCUNHO] });
 
     await page.getByRole('button', { name: 'Fechar aba Rascunho' }).click();
-    await expect(page.getByText('Nenhuma aba aberta')).toBeVisible();
+    await expect(page.getByText('Nada por aqui ainda')).toBeVisible();
     await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
@@ -291,7 +292,7 @@ test.describe('estado de cada aba', () => {
       expect(page.getByText(`${text} linhas`, { exact: true })).toBeVisible();
 
     // Em `enderecos`: ordena por cidade, filtra e deixa só cidade e cep
-    await columnHeader(page, 'cidade').click();
+    await sortButton(page, 'cidade').click();
     await expect(columnHeader(page, 'cidade')).toHaveAttribute(
       'aria-sort',
       'ascending',

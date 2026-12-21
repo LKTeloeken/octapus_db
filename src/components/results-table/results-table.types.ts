@@ -46,8 +46,11 @@ export type FocusCellFn = (rowIndex: number, columnName: string) => void;
 export interface ResultsTableProps {
   columns: QueryColumnInfo[];
   rows: DataTableRow[];
-  /** Sort by a single column (header click); toggles asc↔desc */
-  onSort: (column: string) => void;
+  /**
+   * Ordena por uma coluna (clique no ícone do cabeçalho; alterna asc↔desc).
+   * Sem ele a grade não ordena e o ícone nem aparece (resultado de query).
+   */
+  onSort?: (column: string) => void;
   onLoadMore: () => void;
   /** Resolve to persist; reject to keep the pending (highlighted) changes */
   onSave: (changes: SaveRowChanges) => void | Promise<void>;
@@ -99,6 +102,12 @@ export type UpdateCellFn = (
   newValue: string | null,
 ) => void;
 export type IsRowFlagFn = (rowIndex: number) => boolean;
+
+/** Linha pendente, para os marcadores da scrollbar */
+export interface PendingMarker {
+  row: number;
+  kind: 'edited' | 'added' | 'removed';
+}
 export type IsRowModifiedFn = IsRowFlagFn;
 export type IsCellModifiedFn = (rowIndex: number, columnId: string) => boolean;
 export type GetCellDisplayValueFn = (
@@ -115,7 +124,16 @@ export type ToggleRowSelectionFn = (
   rowIndex: number,
   mode: RowSelectionMode,
 ) => void;
-export type ToggleColumnSelectionFn = (columnName: string) => void;
+/**
+ * Clique no cabeçalho da coluna: seleciona todos os valores dela. Com
+ * `additive` (Shift/Cmd), soma (ou tira) a coluna da seleção atual.
+ */
+export type ToggleColumnSelectionFn = (
+  columnName: string,
+  additive?: boolean,
+) => void;
+/** O que foi selecionado por último — decide o que o Cmd/Ctrl+C copia */
+export type LastSelection = 'rows' | 'cells' | 'columns';
 export type SelectAllRowsFn = () => void;
 
 export interface UseResultsTableParams {
@@ -125,6 +143,7 @@ export interface UseResultsTableParams {
 }
 
 export interface UseResultsTableReturn {
+  pendingMarkers: PendingMarker[];
   isEditable: boolean;
   isPrimaryKeyColumn: IsPrimaryKeyColumnFn;
   isColumnEditable: IsColumnEditableFn;
@@ -155,7 +174,9 @@ export interface UseResultsTableReturn {
   /** Move o cursor mantendo a origem: Shift+clique/setas e arraste */
   extendCellSelection: FocusCellFn;
   /** O que foi selecionado por último — decide o que o Cmd/Ctrl+C copia */
-  getLastSelection: () => 'rows' | 'cells';
+  getLastSelection: () => LastSelection;
+  /** Colunas selecionadas pelo cabeçalho (qualquer ordem) */
+  selectedColumns: ReadonlySet<string>;
   /** Índices na grade das linhas selecionadas (inclui as novas), em ordem */
   selectedRowIndices: () => number[];
   /** Valores da linha em todas as colunas, com as edições pendentes */
@@ -177,6 +198,8 @@ export interface UseResultsTableReturn {
   removeSelected: RemoveSelectedFn;
   discardChanges: DiscardChangesFn;
   save: SaveFn;
+  /** Gravando as pendências no banco */
+  isSaving: boolean;
   changesCount: number;
   addedCount: number;
   removedCount: number;

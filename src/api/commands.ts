@@ -69,6 +69,12 @@ export enum RustCommand {
   SaveRowChanges = 'save_row_changes',
   CancelQuery = 'cancel_query',
 
+  // Consultas salvas
+  ListSavedQueries = 'list_saved_queries',
+  CreateSavedQuery = 'create_saved_query',
+  UpdateSavedQuery = 'update_saved_query',
+  DeleteSavedQuery = 'delete_saved_query',
+
   // Browse (server-side pagination/sort/filter)
   FetchTableData = 'fetch_table_data',
 

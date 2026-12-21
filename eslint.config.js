@@ -17,6 +17,8 @@ export default tseslint.config(
       // O workspace do Rust: o núcleo, o CLI e a saída do Cargo
       'crates',
       'target',
+      // Sobras de outras branches no disco (ver .gitignore)
+      'experiment',
       'node_modules',
       'perf',
       'playwright-report',

@@ -32,8 +32,72 @@ jobs:
           fi
           node scripts/release-version.mjs check "$TAG"
 
-  release:
+  # A release nasce aqui, uma vez só, antes dos builds. Se cada build criasse
+  # a sua quando não achasse nenhuma, dois deles podiam criar ao mesmo tempo e
+  # a versão saía partida em duas releases da mesma tag (foi o que houve na
+  # 1.1.1-beta.3). Num re-run a release já existe e é só reaproveitada.
+  draft:
     needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Versão com sufixo (`1.1.0-beta.2`) sai como pre-release: o endpoint
+      # estável do updater (`releases/latest`) não a enxerga, só quem ligou o
+      # canal beta nas configurações do app (commands/updater.rs).
+      #
+      # Sai como rascunho para revisão; ao publicar, uma versão estável vira
+      # a release "latest" que o endpoint do updater consulta, e uma beta
+      # fica como pre-release (só o canal beta a vê).
+      - name: Criar ou reaproveitar o rascunho da release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          echo "$version -> prerelease=$prerelease"
+
+          # Pela lista, e não por `releases/tags/<tag>`: rascunho não aparece lá.
+          ids="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
+          if [ "$(printf '%s' "$ids" | grep -c .)" -gt 1 ]; then
+            echo "::error::Há mais de uma release para $TAG; apague as duplicadas antes de refazer o build"
+            exit 1
+          fi
+
+          if [ -n "$ids" ]; then
+            id="$ids"
+            echo "release $id já existe para $TAG"
+          else
+            cat > body.md <<'BODY'
+          Instalação e notas desta versão.
+
+          > **macOS:** o app é assinado ad-hoc, sem certificado da Apple. Ao
+          > baixar o `.dmg` pelo navegador, o Gatekeeper bloqueia na primeira
+          > abertura — libere em **Ajustes do Sistema → Privacidade e
+          > Segurança → Abrir Mesmo Assim**. (No Sequoia o antigo atalho de
+          > clique-direito → Abrir não funciona mais.)
+          BODY
+            id="$(gh api "repos/$GITHUB_REPOSITORY/releases" -X POST \
+              -f tag_name="$TAG" \
+              -f name="octapus-db v$version" \
+              -F body=@body.md \
+              -F draft=true \
+              -F prerelease="$prerelease" \
+              --jq .id)"
+            echo "release $id criada para $TAG"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: draft
     permissions:
       contents: write
     strategy:
@@ -110,21 +174,6 @@ jobs:
       - name: Instalar dependências do frontend
         run: pnpm install --frozen-lockfile
 
-      # Versão com sufixo (`1.1.0-beta.2`) sai como pre-release: o endpoint
-      # estável do updater (`releases/latest`) não a enxerga, só quem ligou o
-      # canal beta nas configurações do app (commands/updater.rs).
-      - name: Canal da versão
-        id: channel
-        shell: bash
-        run: |
-          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          if [[ "$version" == *-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "$version -> prerelease=$([[ "$version" == *-* ]] && echo true || echo false)"
-
       - name: Build e publicação da release
         id: tauri
         uses: tauri-apps/tauri-action@v0
@@ -137,21 +186,11 @@ jobs:
           # assistente e o resto funciona igual.
           OCTAPUS_ASSISTANT_URL: ${{ vars.OCTAPUS_ASSISTANT_URL }}
         with:
+          # A release já foi criada pelo job `draft`: aqui só se anexa a ela,
+          # pelo id, sem procurar (nem criar) pela tag. O `tagName` continua
+          # porque é com ele que as URLs do latest.json são montadas.
+          releaseId: ${{ needs.draft.outputs.release_id }}
           tagName: ${{ github.ref_name }}
-          releaseName: octapus-db v__VERSION__
-          releaseBody: |
-            Instalação e notas desta versão.
-
-            > **macOS:** o app é assinado ad-hoc, sem certificado da Apple. Ao
-            > baixar o `.dmg` pelo navegador, o Gatekeeper bloqueia na primeira
-            > abertura — libere em **Ajustes do Sistema → Privacidade e
-            > Segurança → Abrir Mesmo Assim**. (No Sequoia o antigo atalho de
-            > clique-direito → Abrir não funciona mais.)
-          # Sai como rascunho para revisão; ao publicar, uma versão estável vira
-          # a release "latest" que o endpoint do updater consulta, e uma beta
-          # fica como pre-release (só o canal beta a vê).
-          releaseDraft: true
-          prerelease: ${{ steps.channel.outputs.prerelease }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 

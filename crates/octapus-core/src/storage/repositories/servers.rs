@@ -323,7 +323,7 @@ fn decrypt_password(conn: &Connection, server: &mut Server) {
     server.password = plain;
 }
 
-fn parse_db_type(s: String) -> DatabaseType {
+pub(crate) fn parse_db_type(s: String) -> DatabaseType {
     match s.to_lowercase().as_str() {
         "mysql" => DatabaseType::Mysql,
         "sqlite" => DatabaseType::Sqlite,
@@ -333,7 +333,7 @@ fn parse_db_type(s: String) -> DatabaseType {
     }
 }
 
-fn db_type_to_string(db_type: &DatabaseType) -> &'static str {
+pub(crate) fn db_type_to_string(db_type: &DatabaseType) -> &'static str {
     match db_type {
         DatabaseType::Postgres => "postgres",
         DatabaseType::Mysql => "mysql",

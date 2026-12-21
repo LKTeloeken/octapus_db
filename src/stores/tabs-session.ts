@@ -130,6 +130,9 @@ function parseTab(raw: unknown): WorkspaceTab | null {
       schema: asNullableString(raw.schema),
       content: asString(raw.content, ''),
       hiddenColumns: asStringArray(raw.hiddenColumns),
+      savedQueryId: Number.isInteger(raw.savedQueryId)
+        ? (raw.savedQueryId as number)
+        : null,
     };
   }
 

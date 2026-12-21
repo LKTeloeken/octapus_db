@@ -11,6 +11,7 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-set-fullscreen",
+    "core:webview:allow-set-webview-zoom",
     "opener:default",
     "opener:allow-reveal-item-in-dir",
     "dialog:allow-save",

@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import type { StructureChange } from '@/api/types/structure.types';
+import { errorMessage } from '@/lib/error-message';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   useApplyStructureChange,
@@ -64,7 +65,7 @@ export function useStructureChangeDialog(
       onApplied?.();
       close();
     } catch (failure) {
-      toast.error(failure instanceof Error ? failure.message : String(failure));
+      toast.error(errorMessage(failure));
     }
   };
 

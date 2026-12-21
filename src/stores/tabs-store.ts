@@ -23,6 +23,11 @@ export interface QueryTab extends TabBase {
   content: string;
   /** Nomes das colunas ocultas no front (só renderização, não muda o query) */
   hiddenColumns: string[];
+  /**
+   * Consulta salva que esta aba abriu (ou em que foi salva): salvar de novo
+   * regrava a mesma, em vez de criar outra
+   */
+  savedQueryId?: number | null;
 }
 
 export interface BrowseTab extends TabBase {
@@ -80,6 +85,7 @@ interface TabsState {
     schema?: string | null;
     title?: string;
     content?: string;
+    savedQueryId?: number | null;
   }) => string;
   openBrowseTab: (params: {
     serverId: number;
@@ -105,6 +111,12 @@ interface TabsState {
   /** Leva a aba para a posição `toIndex` (arrastar na barra); a ordem é a do Map */
   moveTab: (id: string, toIndex: number) => void;
   setQueryContent: (id: string, content: string) => void;
+  /** Liga a aba a uma consulta salva (`null` solta) e a renomeia como ela */
+  setQuerySaved: (
+    id: string,
+    savedQueryId: number | null,
+    title?: string,
+  ) => void;
   setQueryHiddenColumns: (id: string, hiddenColumns: string[]) => void;
   setBrowseSort: (id: string, sort: SortSpec[]) => void;
   setBrowseWhere: (id: string, whereExpr: string) => void;
@@ -128,7 +140,14 @@ export const useTabsStore = create<TabsState>((set, get) => ({
   tabs: new Map(),
   activeTabId: null,
 
-  openQueryTab: ({ serverId, database, schema, title, content }) => {
+  openQueryTab: ({
+    serverId,
+    database,
+    schema,
+    title,
+    content,
+    savedQueryId,
+  }) => {
     const id = `query|${serverId}|${database}|${++queryTabCounter}|${Date.now()}`;
     const tab: QueryTab = {
       id,
@@ -139,6 +158,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       schema: schema ?? null,
       content: content ?? '',
       hiddenColumns: [],
+      savedQueryId: savedQueryId ?? null,
     };
 
     set(state => ({
@@ -271,6 +291,15 @@ export const useTabsStore = create<TabsState>((set, get) => ({
       entries.splice(to, 0, moved);
       return { tabs: new Map(entries) };
     });
+  },
+
+  setQuerySaved: (id, savedQueryId, title) => {
+    set(state => ({
+      tabs: patchTab<QueryTab>(state.tabs, id, 'query', {
+        savedQueryId,
+        ...(title ? { title } : {}),
+      }),
+    }));
   },
 
   setQueryContent: (id, content) => {

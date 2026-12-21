@@ -7,6 +7,8 @@ export interface ResultsTablePendingBarProps {
   addedCount: number;
   /** Linhas existentes a excluir */
   removedCount: number;
+  /** Gravando no banco: spinner no Salvar e os dois botões travados */
+  isSaving?: boolean;
   onDiscard: () => void;
   onSave: SaveFn;
 }

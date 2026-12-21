@@ -35,6 +35,8 @@ export const queryKeys = {
 
   settings: ['settings'] as const,
 
+  savedQueries: ['saved-queries'] as const,
+
   /**
    * Assistente de consulta — prefixo de tudo dele. Fica **fora** do
    * `PERSISTED_DOMAINS` (query-provider.tsx): nada do assistente vai para o

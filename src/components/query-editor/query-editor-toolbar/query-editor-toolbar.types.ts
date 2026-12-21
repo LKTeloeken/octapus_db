@@ -15,4 +15,10 @@ export interface QueryEditorToolbarProps {
   serverName: string;
   database: string;
   dbType?: DatabaseType;
+  /** Salva a consulta do editor (com nome, na primeira vez) */
+  onSaveQuery?: () => void;
+  /** Abre o seletor de consultas salvas */
+  onOpenSavedQueries?: () => void;
+  /** A aba já é uma consulta salva: o Salvar regrava a mesma */
+  isSavedQuery?: boolean;
 }

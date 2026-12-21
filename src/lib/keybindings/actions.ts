@@ -30,6 +30,7 @@ export type ShortcutContext =
 export type ShortcutGroup =
   | 'Geral'
   | 'Abas'
+  | 'Consultas salvas'
   | 'Assistente'
   | 'Árvore'
   | 'Aba de tabela'
@@ -89,12 +90,44 @@ export const SHORTCUT_ACTIONS = {
     defaults: ['Mod+ArrowRight'],
   },
 
+  // `Mod+=` é o "+" sem Shift; `Mod++` cobre o teclado numérico e o Shift
+  'app.zoomIn': {
+    label: 'Aumentar o zoom',
+    group: 'Geral',
+    context: 'global',
+    defaults: ['Mod+=', 'Mod++'],
+    allowWhileTyping: true,
+  },
+  'app.zoomOut': {
+    label: 'Diminuir o zoom',
+    group: 'Geral',
+    context: 'global',
+    defaults: ['Mod+-'],
+    allowWhileTyping: true,
+  },
+  'app.zoomReset': {
+    label: 'Voltar o zoom a 100%',
+    group: 'Geral',
+    context: 'global',
+    defaults: ['Mod+0'],
+    allowWhileTyping: true,
+  },
+
   // ── Abas ────────────────────────────────────────────────────────────────
   'tabs.close': {
     label: 'Fechar a aba',
     group: 'Abas',
     context: 'global',
     defaults: ['Mod+w'],
+    allowWhileTyping: true,
+  },
+  // Com o foco no assistente, o mesmo acorde abre uma conversa
+  // (`assistant.newConversation`, tratado antes, na captura)
+  'tabs.newQuery': {
+    label: 'Nova consulta no banco da aba atual',
+    group: 'Abas',
+    context: 'global',
+    defaults: ['Mod+t'],
     allowWhileTyping: true,
   },
   'tabs.goto1': gotoTab(1),
@@ -106,6 +139,23 @@ export const SHORTCUT_ACTIONS = {
   'tabs.goto7': gotoTab(7),
   'tabs.goto8': gotoTab(8),
   'tabs.goto9': gotoTab(9),
+
+  // ── Consultas salvas ────────────────────────────────────────────────────
+  // `Mod+s` fica com a grade (salvar as alterações): aqui é com Shift
+  'queries.save': {
+    label: 'Salvar a consulta da aba',
+    group: 'Consultas salvas',
+    context: 'global',
+    defaults: ['Mod+Shift+s'],
+    allowWhileTyping: true,
+  },
+  'queries.open': {
+    label: 'Abrir uma consulta salva',
+    group: 'Consultas salvas',
+    context: 'global',
+    defaults: ['Mod+o'],
+    allowWhileTyping: true,
+  },
 
   // ── Assistente ──────────────────────────────────────────────────────────
   'assistant.togglePanel': {
@@ -432,6 +482,7 @@ export const isShortcutId = (id: string): id is ShortcutId =>
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   'Geral',
   'Abas',
+  'Consultas salvas',
   'Assistente',
   'Árvore',
   'Aba de tabela',
