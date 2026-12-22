@@ -1,6 +1,7 @@
 pub mod ddl;
 mod message_sink;
 mod read_only;
+mod row_match;
 mod sql_text;
 mod traits;
 pub mod mongo;
@@ -11,6 +12,7 @@ pub mod tls;
 
 pub use message_sink::*;
 pub use read_only::*;
+pub use row_match::{expect_one_row, expect_one_row_without_transaction, RowWrite};
 pub use sql_text::statement_body;
 pub use traits::*;
 

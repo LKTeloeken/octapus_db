@@ -7,8 +7,12 @@ mod tls_e2e;
 mod executor;
 mod metadata;
 mod notices;
+mod open_transaction;
 mod read_only;
+mod source_tables;
 mod util;
+#[cfg(test)]
+mod write_safety_e2e;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -6,16 +6,18 @@ use deadpool_postgres::{Pool, Timeouts};
 use tokio_postgres::{Column, Row, SimpleQueryMessage, SimpleQueryRow, Statement, Transaction};
 
 use super::notices::{message_from_db_error, NoticeHub};
+use super::open_transaction::{left_open_error, may_open_transaction, GuardedClient};
+use super::source_tables::is_single_source;
 use super::QueryRegistry;
 
-use crate::adapters::{statement_body, MessageSink};
+use crate::adapters::{expect_one_row, statement_body, MessageSink, RowWrite};
 use crate::error::{Error, Result};
 use crate::models::{
     EditableInfo, QueryColumnInfo, QueryMessage, QueryOptions, QueryResult, RowChanges, RowEdit,
     RowInsert, StatementResult,
 };
 
-use super::util::{get_column_types, quote_ident, write_error};
+use super::util::{get_cast_types, quote_ident, write_error};
 
 /// Quanto o COUNT espera por uma conexão livre antes de desistir do total.
 const COUNT_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -83,6 +85,11 @@ pub async fn execute_query(
         return Err(Error::InvalidQuery("Empty query".into()));
     }
 
+    // Paginada, a query vai dentro de uma subquery, onde um BEGIN nem parseia
+    let is_select = is_select_query(trimmed);
+    let paginated = is_select && !options.unlimited;
+    let mut client = GuardedClient::new(client, !paginated && may_open_transaction(trimmed));
+
     // A conexão do pool pode ser reutilizada por outra aba. O search_path é
     // aplicado somente durante esta execução e restaurado antes de devolver a
     // conexão ao pool. O nome vem de uma identificação já escapada, nunca de
@@ -116,15 +123,13 @@ pub async fn execute_query(
     // Enquanto a inscrição viver, cada RAISE desta conexão vira mensagem no
     // front na hora em que o servidor a emite. O guard desinscreve no Drop,
     // cobrindo também erro e cancelamento.
-    let _notice_sub = match (sink.as_ref(), pid) {
+    let notice_sub = match (sink.as_ref(), pid) {
         (Some(sink), Some(pid)) => Some(hub.subscribe(pid, Arc::clone(sink))),
         _ => None,
     };
 
-    let is_select = is_select_query(trimmed);
-
     // Build paginated query if applicable
-    let (exec_query, limit) = if is_select && !options.unlimited {
+    let (exec_query, limit) = if paginated {
         let wrapped = format!(
             "SELECT * FROM ({}) AS __q LIMIT {} OFFSET {}",
             trimmed,
@@ -202,6 +207,13 @@ pub async fn execute_query(
         tokio::join!(client.prepare(trimmed), data_fut, count_fut);
 
     let stmt = stmt.ok();
+
+    // Antes de tudo o que ainda usa a conexão: numa transação abortada o RESET
+    // do search_path falharia, e o ROLLBACK desfaria um feito dentro dela. O
+    // log da execução já acabou aqui; o que a limpeza emitir não é dele.
+    drop(notice_sub);
+    let left_open = client.close().await;
+
     let messages = match messages {
         Ok(messages) => messages,
         Err(err) => {
@@ -221,6 +233,12 @@ pub async fn execute_query(
             return Err(err.into());
         }
     };
+    if left_open {
+        if options.schema.is_some() {
+            let _ = client.batch_execute("RESET search_path").await;
+        }
+        return Err(left_open_error());
+    }
     let execution_time_ms = exec_elapsed.as_millis() as u64;
 
     let data_rows: Vec<&SimpleQueryRow> = messages
@@ -260,7 +278,7 @@ pub async fn execute_query(
     // Detect if the result is editable (single source table with a primary key)
     let editable_info = match &stmt {
         Some(stmt) if is_select && !columns.is_empty() => {
-            detect_editable_info(&client, stmt.columns(), &columns).await
+            detect_editable_info(&client, trimmed, stmt.columns(), &columns).await
         }
         _ => None,
     };
@@ -307,7 +325,7 @@ fn completion_status(
     }
 }
 
-type ColumnTypes = std::collections::HashMap<String, String>;
+type ColumnTypes = HashMap<String, String>;
 
 fn no_op() -> StatementResult {
     StatementResult {
@@ -365,7 +383,7 @@ pub async fn delete_rows(
 }
 
 /// Grava DELETE → INSERT → UPDATE numa transação só: se qualquer comando
-/// falha, o `Transaction` cai sem `commit` e o Postgres desfaz tudo — a grade
+/// falha ou não acha a sua linha, o `Transaction` cai sem `commit` e o Postgres desfaz tudo — a grade
 /// pode reenviar as mesmas alterações sem que uma parte já tenha valido.
 pub async fn save_row_changes(
     pool: &Pool,
@@ -379,7 +397,7 @@ pub async fn save_row_changes(
     let mut client = pool.get().await?;
 
     let type_map =
-        get_column_types(&client, &editable.schema, &editable.table).await?;
+        get_cast_types(&client, &editable.schema, &editable.table).await?;
 
     let start = Instant::now();
     let tx = client.transaction().await?;
@@ -472,6 +490,7 @@ async fn update_in_tx(
                 .collect();
 
         let affected = tx.execute(&query, &params).await.map_err(write_error)?;
+        expect_one_row(RowWrite::Update, affected, &editable.primary_key_columns, &edit.pk_values)?;
 
         total_affected += affected;
     }
@@ -581,6 +600,7 @@ async fn delete_in_tx(
                 .collect();
 
         let affected = tx.execute(&query, &params).await.map_err(write_error)?;
+        expect_one_row(RowWrite::Delete, affected, &editable.primary_key_columns, pk)?;
 
         total_affected += affected;
     }
@@ -589,10 +609,15 @@ async fn delete_in_tx(
 }
 
 pub async fn execute_statement(pool: &Pool, statement: &str) -> Result<StatementResult> {
-    let client = pool.get().await?;
+    let mut client = GuardedClient::new(pool.get().await?, may_open_transaction(statement));
     let start = Instant::now();
 
-    let affected = client.execute(statement, &[]).await?;
+    let affected = client.execute(statement, &[]).await;
+    let left_open = client.close().await;
+    let affected = affected?;
+    if left_open {
+        return Err(left_open_error());
+    }
 
     Ok(StatementResult {
         affected_rows: affected,
@@ -673,13 +698,20 @@ pub(super) fn extract_text_rows_typed(rows: &[Row]) -> Vec<Vec<Option<String>>> 
 
 /// Detects if the query result is editable by checking:
 /// 1. All columns come from the same source table (via table_oid)
-/// 2. The source table has a primary key
-/// 3. All PK columns are present in the result
+/// 2. Essa tabela entra uma vez só na consulta (`source_tables`)
+/// 3. Cada coluna do resultado com nome de coluna da tabela é mesmo ela, e
+///    nenhuma coluna da tabela aparece com outro nome
+/// 4. The source table has a primary key
+/// 5. All PK columns are present in the result
+///
+/// A grade grava pelo **nome** das colunas do resultado, por isso a 3: um
+/// `nome AS email` gravaria em `email`, e um `ref_id AS id` noutra linha.
 ///
 /// Takes the columns of the prepared (unwrapped) statement to read accurate
 /// table_oid metadata, since the pagination wrapper loses this info.
 async fn detect_editable_info(
     client: &deadpool_postgres::Object,
+    query: &str,
     stmt_columns: &[Column],
     result_columns: &[QueryColumnInfo],
 ) -> Option<EditableInfo> {
@@ -697,20 +729,33 @@ async fn detect_editable_info(
 
     let table_oid = *table_oids.iter().next()?;
 
-    // Resolve table OID to schema + table name
-    let table_row = client
-        .query_one(
-            "SELECT n.nspname, c.relname \
+    // Resolve table OID to schema + table name, com o nome de cada coluna
+    let table_rows = client
+        .query(
+            "SELECT n.nspname, c.relname, a.attnum, a.attname \
              FROM pg_class c \
              JOIN pg_namespace n ON n.oid = c.relnamespace \
+             JOIN pg_attribute a ON a.attrelid = c.oid AND NOT a.attisdropped \
              WHERE c.oid = $1",
             &[&table_oid],
         )
         .await
         .ok()?;
 
-    let schema: String = table_row.get(0);
-    let table: String = table_row.get(1);
+    let first = table_rows.first()?;
+    let schema: String = first.get(0);
+    let table: String = first.get(1);
+    let table_columns: HashMap<i16, String> =
+        table_rows.iter().map(|row| (row.get(2), row.get(3))).collect();
+
+    let is_faithful = stmt_columns.iter().all(|column| match (column.table_oid(), column.column_id()) {
+        (Some(_), Some(id)) => table_columns.get(&id).is_some_and(|name| name == column.name()),
+        // Expressão: só não pode ter o nome de uma coluna da tabela
+        _ => !table_columns.values().any(|name| name == column.name()),
+    });
+    if !is_faithful || !is_single_source(query, &schema, &table) {
+        return None;
+    }
 
     // Get primary key column names for this table
     let pk_rows = client

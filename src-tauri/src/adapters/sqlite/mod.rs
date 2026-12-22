@@ -5,6 +5,8 @@ pub(crate) mod introspect;
 mod metadata;
 mod read_only;
 mod util;
+#[cfg(test)]
+mod write_safety_tests;
 
 use std::path::Path;
 use std::sync::Arc;

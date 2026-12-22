@@ -33,7 +33,7 @@ pub struct ColumnMeta {
     /// is what the frontend uses to pick the right cell editor.
     pub type_name: String,
     /// `format_type()` output (e.g. `integer`, `jsonb`, `timestamp with time
-    /// zone`) — used to build `$N::text::<type>` casts on edits.
+    /// zone`), com o tamanho — para gravar, o cast é o de [`get_cast_types`].
     pub format_type: String,
     pub type_oid: u32,
 }
@@ -81,18 +81,50 @@ pub async fn get_columns_ordered(
     Ok(columns)
 }
 
-/// Fetches a mapping of `column_name -> format_type` for a given table
-/// (used for type validation and `::text::<type>` casts).
-pub async fn get_column_types(
+/// `coluna -> tipo` do cast `$N::text::<tipo>` das gravações, **sem o
+/// tamanho**: o cast é explícito, e `::varchar(10)` corta o texto longo em
+/// silêncio. Sem o tamanho quem confere é a atribuição à coluna, que recusa
+/// o que não cabe (22001).
+///
+/// O `format_type(…, -1)` escreve o tipo sem tamanho e sem ambiguidade —
+/// `bpchar` e `"bit"`, porque `character` e `bit` sozinhos valem 1 —, também
+/// nos arrays. Um domínio vira o tipo de base: o cast para ele aplicaria o
+/// tamanho da definição, cortando do mesmo jeito.
+pub async fn get_cast_types(
     client: &deadpool_postgres::Object,
     schema: &str,
     table: &str,
 ) -> Result<HashMap<String, String>> {
-    Ok(get_columns_ordered(client, schema, table)
-        .await?
-        .into_iter()
-        .map(|c| (c.name, c.format_type))
-        .collect())
+    let rows = client
+        .query(
+            "SELECT a.attname::text, \
+                    (WITH RECURSIVE base (oid, typtype, typbasetype) AS ( \
+                         SELECT t.oid, t.typtype, t.typbasetype \
+                         UNION ALL \
+                         SELECT b.oid, b.typtype, b.typbasetype \
+                         FROM base JOIN pg_type b ON b.oid = base.typbasetype \
+                         WHERE base.typtype = 'd') \
+                     SELECT format_type(oid, -1) FROM base WHERE typtype <> 'd') \
+             FROM pg_attribute a \
+             JOIN pg_class c ON c.oid = a.attrelid \
+             JOIN pg_namespace n ON n.oid = c.relnamespace \
+             JOIN pg_type t ON t.oid = a.atttypid \
+             WHERE n.nspname = $1 \
+               AND c.relname = $2 \
+               AND a.attnum > 0 \
+               AND NOT a.attisdropped",
+            &[&schema, &table],
+        )
+        .await
+        .map_err(write_error)?;
+
+    if rows.is_empty() {
+        return Err(Error::InvalidQuery(format!(
+            "Table {schema}.{table} not found or has no columns"
+        )));
+    }
+
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
 #[cfg(test)]

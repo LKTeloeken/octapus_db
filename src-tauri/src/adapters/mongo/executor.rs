@@ -4,6 +4,7 @@ use std::time::Instant;
 use mongodb::bson::{doc, Bson, Document};
 use mongodb::{Client, ClientSession, Collection, Cursor, Database};
 
+use crate::adapters::{expect_one_row, expect_one_row_without_transaction, RowWrite};
 use crate::error::{Error, Result};
 use crate::models::{
     EditableInfo, QueryColumnInfo, QueryOptions, QueryResult, RowChanges, RowEdit, RowInsert,
@@ -388,6 +389,14 @@ async fn update_docs(
             Some(s) => update.session(s).await?,
             None => update.await?,
         };
+        // Achado, e não modificado: regravar o mesmo valor não modifica nada
+        expect_one_document(
+            RowWrite::Update,
+            result.matched_count,
+            editable,
+            &edit.pk_values,
+            session.is_some(),
+        )?;
 
         total_modified += result.modified_count;
     }
@@ -458,11 +467,29 @@ async fn delete_docs(
             Some(s) => delete.session(s).await?,
             None => delete.await?,
         };
+        expect_one_document(RowWrite::Delete, result.deleted_count, editable, pk, session.is_some())?;
 
         total_deleted += result.deleted_count;
     }
 
     Ok(total_deleted)
+}
+
+/// Documento que não foi achado é erro. Dentro de uma transação quem chama a
+/// aborta; fora dela, a mensagem avisa que o que veio antes já valeu.
+fn expect_one_document(
+    write: RowWrite,
+    affected: u64,
+    editable: &EditableInfo,
+    pk_values: &[Option<String>],
+    in_transaction: bool,
+) -> Result<()> {
+    let expect = if in_transaction {
+        expect_one_row
+    } else {
+        expect_one_row_without_transaction
+    };
+    expect(write, affected, &editable.primary_key_columns, pk_values)
 }
 
 async fn find_one_in(
@@ -806,6 +833,57 @@ mod tests {
         assert_eq!(ids(&adapter).await, vec![2, 3]);
 
         adapter.db().drop().await.unwrap();
+    }
+
+    /// Porta de um dos dois servidores dos e2e, ou a padrão de cada um.
+    fn e2e_uri(variable: &str, default_port: u16) -> String {
+        let port = std::env::var(variable).ok().and_then(|port| port.parse().ok()).unwrap_or(default_port);
+        format!("mongodb://localhost:{port}/?directConnection=true")
+    }
+
+    /// O documento que outra pessoa removeu é erro, não "salvo"; regravar o
+    /// mesmo valor (nada modificado, mas achado) não é.
+    #[tokio::test]
+    #[ignore = "requires mongodb: OCTAPUS_E2E_MONGO_PORT (27017) and a replica set on OCTAPUS_E2E_MONGO_RS_PORT (27018)"]
+    async fn e2e_saving_a_document_that_is_gone_is_an_error() {
+        for (uri, transactions) in [
+            (e2e_uri("OCTAPUS_E2E_MONGO_RS_PORT", 27018), true),
+            (e2e_uri("OCTAPUS_E2E_MONGO_PORT", 27017), false),
+        ] {
+            let adapter = MongoAdapter::new(&server(&uri), "octapus_e2e_missing").await.unwrap();
+            let edit = |id: &str, nome: &str| RowEdit {
+                pk_values: vec![Some(id.into())],
+                changes: vec![("nome".into(), Some(nome.into()))],
+            };
+
+            seed(&adapter).await;
+            let same = RowChanges { edits: vec![edit("2", "x"), edit("2", "x")], ..Default::default() };
+            adapter.save_row_changes(&editable(), same).await.unwrap();
+
+            for missing in [
+                RowChanges {
+                    deletes: vec![vec![Some("1".into())]],
+                    edits: vec![edit("9", "x")],
+                    ..Default::default()
+                },
+                RowChanges {
+                    deletes: vec![vec![Some("1".into())], vec![Some("9".into())]],
+                    ..Default::default()
+                },
+            ] {
+                seed(&adapter).await;
+                let error = match adapter.save_row_changes(&editable(), missing.clone()).await {
+                    Ok(result) => panic!("disse que salvou ({}): {missing:?}", result.affected_rows),
+                    Err(error) => error.to_string(),
+                };
+                assert!(error.contains("_id = 9") && error.contains("ecarregue"), "{error}");
+                // Com transação nada valeu; sem ela, a mensagem não promete isso
+                assert_eq!(error.contains("Nada foi gravado"), transactions, "{error}");
+                let expected = if transactions { vec![1, 2, 3] } else { vec![2, 3] };
+                assert_eq!(ids(&adapter).await, expected);
+            }
+            adapter.db().drop().await.unwrap();
+        }
     }
 
     /// Campo object/array editado na grade volta a ser documento/array; campo

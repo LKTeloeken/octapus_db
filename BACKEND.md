@@ -638,6 +638,11 @@ buscado. O escopo entra na identidade do arquivo do catálogo.
 
 `StatementResult`: `{ affectedRows: number, executionTimeMs: number }`.
 
+> **Transação no Postgres:** cada execução pega uma conexão qualquer do pool, então
+> `BEGIN … COMMIT`/`ROLLBACK` precisa ir inteiro numa execução só. Um texto que deixa a
+> transação aberta é desfeito e devolve erro (`postgres/open_transaction.rs`): uma conexão
+> nunca volta ao pool dentro de uma transação.
+
 ### Browse de tabela (paginado/ordenado/filtrado — sem digitar query)
 
 | Comando | Args | Retorno |
@@ -1318,10 +1323,17 @@ const data = await invoke<QueryResult>('fetch_table_data', {
 - O retorno é o mesmo `QueryResult` do editor → **reaproveite o componente de
   grid**. `editableInfo` vem preenchido quando a tabela tem PK (Postgres) ou
   `_id` (Mongo); no Redis vem `null` (edite via comando nativo).
+- No editor livre, a grade grava pelo **nome** das colunas do resultado, então só há
+  `editableInfo` quando cada coluna da tabela aparece com o próprio nome, nenhuma expressão
+  usa o nome de uma delas e a tabela alimenta o resultado uma vez só: alias, self-join e
+  `upper(nome) AS nome` saem somente leitura (`postgres/source_tables.rs`; no SQLite, só
+  consultas de uma tabela).
 
 Comportamento por banco:
 - **Postgres:** `SELECT ... WHERE (expr) ORDER BY ... LIMIT/OFFSET`. Sort
-  continua parametrizado por identificador quoted; a expressão WHERE é literal.
+  continua parametrizado por identificador quoted; a expressão WHERE é literal. As colunas
+  da PK que não estão no sort entram no fim como desempate (também no SQLite): sem elas, um
+  valor repetido faz o `OFFSET` repetir e pular linhas.
 - **Mongo:** `find().sort().skip().limit()` — `whereExpr` preenchido é rejeitado.
 - **Redis:** `SCAN MATCH grupo:*`, ordena client-side sobre
   `key/type/ttl/value` (varredura limitada a 50k keys por sweep). `whereExpr`
@@ -1357,7 +1369,9 @@ await invoke<StatementResult>('delete_rows', {
 ```
 Para salvar tudo junto, use `save_row_changes` (quando `supportsAtomicSave`): ele aplica
 `deletes` → `inserts` → `edits` numa transação só e, se uma etapa falha, desfaz as outras
-— a grade pode reenviar as mesmas pendências sem que uma parte já tenha valido:
+— a grade pode reenviar as mesmas pendências sem que uma parte já tenha valido. Uma edição
+ou remoção que não atinge exatamente uma linha (removida ou alterada por outra pessoa) também
+é falha, e valor que não cabe na coluna é recusado pelo banco, nunca cortado:
 ```ts
 await invoke<StatementResult>('save_row_changes', {
   serverId, database, editable: data.editableInfo,

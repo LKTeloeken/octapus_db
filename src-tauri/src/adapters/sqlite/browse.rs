@@ -226,7 +226,7 @@ fn build_order_clause(
         return Ok(format!(" ORDER BY {}", parts.join(", ")));
     }
 
-    let parts: Vec<String> = sort
+    let mut parts: Vec<String> = sort
         .iter()
         .map(|spec| {
             if !columns.contains(&spec.column) {
@@ -244,6 +244,15 @@ fn build_order_clause(
             Ok(format!("{} {}", quote_ident(&spec.column), direction))
         })
         .collect::<Result<_>>()?;
+
+    // Desempate pela PK, no sentido da ordem padrão: sem ele, linhas com o
+    // mesmo valor não têm ordem garantida entre uma página e outra.
+    parts.extend(
+        primary_key_columns
+            .iter()
+            .filter(|pk| !sort.iter().any(|spec| spec.column == **pk))
+            .map(|pk| format!("{} DESC", quote_ident(pk))),
+    );
 
     Ok(format!(" ORDER BY {}", parts.join(", ")))
 }
@@ -375,6 +384,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(built.order_clause, " ORDER BY \"name\" ASC, \"id\" DESC");
+    }
+
+    /// Sem repetir a coluna da PK que já está na ordenação.
+    #[test]
+    fn sort_is_untied_by_the_primary_key() {
+        let sort = |by: &[&str]| {
+            let specs = by.iter().map(|column| SortSpec {
+                column: column.to_string(),
+                direction: SortDirection::Asc,
+            });
+            let pk = ["id".to_string(), "name".to_string()];
+            build_clauses(&req(None, specs.collect()), &columns(), &pk).unwrap().order_clause
+        };
+        assert_eq!(sort(&["name"]), " ORDER BY \"name\" ASC, \"id\" DESC");
+        assert_eq!(sort(&["id"]), " ORDER BY \"id\" ASC, \"name\" DESC");
+        assert_eq!(sort(&["name", "id"]), " ORDER BY \"name\" ASC, \"id\" ASC");
     }
 
     #[test]

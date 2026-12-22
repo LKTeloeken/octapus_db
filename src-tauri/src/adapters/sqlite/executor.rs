@@ -3,11 +3,11 @@ use std::time::Instant;
 
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Batch, Connection, Transaction};
-use sqlparser::ast::{GroupByExpr, SetExpr, Statement as SqlStatement, TableFactor};
+use sqlparser::ast::{Expr, GroupByExpr, SelectItem, SetExpr, Statement as SqlStatement, TableFactor};
 use sqlparser::dialect::SQLiteDialect;
 use sqlparser::parser::Parser;
 
-use crate::adapters::statement_body;
+use crate::adapters::{expect_one_row, statement_body, RowWrite};
 use crate::error::{Error, Result};
 use crate::models::{
     EditableInfo, QueryColumnInfo, QueryOptions, QueryResult, RowChanges, RowEdit, RowInsert,
@@ -15,7 +15,7 @@ use crate::models::{
 };
 
 use super::util::{
-    coerce_value, db_err, pk_columns, quote_ident, storage_class_name, table_columns,
+    coerce_value, db_err, displayed_as, pk_columns, quote_ident, storage_class_name, table_columns,
     value_to_string,
 };
 
@@ -223,7 +223,7 @@ pub fn delete_rows(
 }
 
 /// Grava DELETE → INSERT → UPDATE numa transação só: um erro em qualquer
-/// etapa derruba o `Transaction` sem `commit`, e o rusqlite faz o ROLLBACK.
+/// etapa, ou uma linha que não foi achada, derruba o `Transaction` sem `commit`, e o rusqlite faz o ROLLBACK.
 pub fn save_row_changes(
     conn: &mut Connection,
     editable: &EditableInfo,
@@ -279,22 +279,17 @@ fn update_in_tx(
         }
 
         // ── WHERE (identifica a linha pela PK) ───────────────────────────
-        let mut where_clauses: Vec<String> = Vec::new();
-        for (column, value) in editable.primary_key_columns.iter().zip(&edit.pk_values) {
-            params.push(coerce_value(value.as_deref(), declared_type(types, column)?)?);
-            where_clauses.push(format!("{} = ?{}", quote_ident(column), params.len()));
-        }
-
         let sql = format!(
             "UPDATE {} SET {} WHERE {}",
             quote_ident(&editable.table),
             set_clauses.join(", "),
-            where_clauses.join(" AND "),
+            row_filter(editable, types, &edit.pk_values, &mut params)?,
         );
 
         let affected = tx
             .execute(&sql, params_from_iter(params))
             .map_err(|e| Error::Query(format!("Failed to update row: {e}")))?;
+        expect_one_row(RowWrite::Update, affected as u64, &editable.primary_key_columns, &edit.pk_values)?;
 
         total_affected += affected as u64;
     }
@@ -360,27 +355,55 @@ fn delete_in_tx(
         }
 
         let mut params: Vec<Value> = Vec::new();
-        let mut where_clauses: Vec<String> = Vec::new();
-
-        for (column, value) in editable.primary_key_columns.iter().zip(pk) {
-            params.push(coerce_value(value.as_deref(), declared_type(types, column)?)?);
-            where_clauses.push(format!("{} = ?{}", quote_ident(column), params.len()));
-        }
-
         let sql = format!(
             "DELETE FROM {} WHERE {}",
             quote_ident(&editable.table),
-            where_clauses.join(" AND "),
+            row_filter(editable, types, pk, &mut params)?,
         );
 
         let affected = tx
             .execute(&sql, params_from_iter(params))
             .map_err(|e| Error::Query(format!("Failed to delete row: {e}")))?;
+        expect_one_row(RowWrite::Delete, affected as u64, &editable.primary_key_columns, pk)?;
 
         total_affected += affected as u64;
     }
 
     Ok(total_affected)
+}
+
+/// O `WHERE` que acha a linha pela PK exibida na grade. A chave é procurada
+/// como ela pode estar gravada, e não convertida para o tipo da coluna: numa
+/// coluna sem tipo o `5` da grade pode ser o inteiro, que não é igual ao texto
+/// `'5'`. Se dois valores gravados aparecem iguais, a consulta acha as duas
+/// linhas e a gravação é recusada (`expect_one_row`).
+fn row_filter(
+    editable: &EditableInfo,
+    types: &HashMap<String, String>,
+    pk_values: &[Option<String>],
+    params: &mut Vec<Value>,
+) -> Result<String> {
+    let mut clauses: Vec<String> = Vec::new();
+    for (column, value) in editable.primary_key_columns.iter().zip(pk_values) {
+        // Coluna desconhecida é erro, não uma string: `"x"` sem coluna `x` o
+        // SQLite lê como texto
+        declared_type(types, column)?;
+        let ident = quote_ident(column);
+
+        let Some(raw) = value.as_deref() else {
+            clauses.push(format!("{ident} IS NULL"));
+            continue;
+        };
+        let matches: Vec<String> = displayed_as(raw)
+            .into_iter()
+            .map(|candidate| {
+                params.push(candidate);
+                format!("{ident} = ?{}", params.len())
+            })
+            .collect();
+        clauses.push(format!("({})", matches.join(" OR ")));
+    }
+    Ok(clauses.join(" AND "))
 }
 
 pub fn execute_transaction(
@@ -443,16 +466,26 @@ fn is_wrappable(query: &str) -> bool {
 ///
 /// O Postgres resolve isso pelo `table_oid` que vem no protocolo; o SQLite não
 /// expõe essa metainformação pelo rusqlite, então a origem sai do parser.
+///
+/// A grade grava pelo **nome** das colunas do resultado, então cada coluna da
+/// tabela tem que aparecer com o próprio nome, e nenhuma expressão com o dela:
+/// `nome AS email` gravaria em `email`, e `ref_id AS id`, noutra linha.
 fn detect_editable_info(
     conn: &Connection,
     query: &str,
     database: &str,
     result_columns: &[QueryColumnInfo],
 ) -> Option<EditableInfo> {
-    let table = single_source_table(query)?;
+    let (table, projection) = single_source_select(query)?;
 
-    let primary_key_columns = pk_columns(&table_columns(conn, &table).ok()?);
+    let columns = table_columns(conn, &table).ok()?;
+    let primary_key_columns = pk_columns(&columns);
     if primary_key_columns.is_empty() {
+        return None;
+    }
+
+    let names: Vec<&str> = columns.iter().map(|column| column.name.as_str()).collect();
+    if !projection.iter().all(|item| keeps_column_names(item, &names)) {
         return None;
     }
 
@@ -474,7 +507,33 @@ fn detect_editable_info(
     })
 }
 
-fn single_source_table(sql: &str) -> Option<String> {
+/// O item do SELECT preserva os nomes das colunas da tabela (`names`)? Sem
+/// distinguir maiúsculas, como o SQLite, menos no nome que vai para a grade.
+fn keeps_column_names(item: &SelectItem, names: &[&str]) -> bool {
+    let is_column = |name: &str| names.iter().any(|column| column.eq_ignore_ascii_case(name));
+
+    match item {
+        SelectItem::Wildcard(_) | SelectItem::QualifiedWildcard(..) => true,
+        // Sem apelido, o nome é o da coluna ou o próprio texto da expressão
+        SelectItem::UnnamedExpr(_) => true,
+        SelectItem::ExprWithAlias { expr, alias } => {
+            let source = match expr {
+                Expr::Identifier(ident) => Some(ident),
+                Expr::CompoundIdentifier(parts) => parts.last(),
+                _ => None,
+            };
+            match source.filter(|ident| is_column(&ident.value)) {
+                Some(ident) => {
+                    ident.value.eq_ignore_ascii_case(&alias.value) && names.contains(&alias.value.as_str())
+                }
+                None => !is_column(&alias.value),
+            }
+        }
+    }
+}
+
+/// A única tabela da consulta e o que o SELECT dela projeta.
+fn single_source_select(sql: &str) -> Option<(String, Vec<SelectItem>)> {
     let mut statements = Parser::parse_sql(&SQLiteDialect {}, sql).ok()?;
 
     if statements.len() != 1 {
@@ -520,12 +579,17 @@ fn single_source_table(sql: &str) -> Option<String> {
     };
 
     // `banco.tabela` só existe depois de um ATTACH; o nome da tabela é o último
-    Some(name.0.last()?.as_ident()?.value.clone())
+    let table = name.0.last()?.as_ident()?.value.clone();
+    Some((table, select.projection))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn single_source_table(sql: &str) -> Option<String> {
+        single_source_select(sql).map(|(table, _)| table)
+    }
 
     fn fixture() -> Connection {
         let conn = Connection::open_in_memory().unwrap();

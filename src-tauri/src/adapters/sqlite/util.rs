@@ -171,6 +171,21 @@ pub fn coerce_value(raw: Option<&str>, declared_type: &str) -> Result<Value> {
     })
 }
 
+/// Os valores que a grade mostra como `raw`: o inverso de [`value_to_string`].
+/// O texto é sempre um; o número, só se for escrito exatamente assim (`07` e
+/// `1.0` são textos); o blob, na forma `x'..'`.
+pub fn displayed_as(raw: &str) -> Vec<Value> {
+    let mut values = vec![Value::Text(raw.to_string())];
+    if let Some(i) = raw.parse::<i64>().ok().filter(|i| i.to_string() == raw) {
+        values.push(Value::Integer(i));
+    } else if let Some(f) = raw.parse::<f64>().ok().filter(|f| f.to_string() == raw) {
+        values.push(Value::Real(f));
+    } else if let Some(bytes) = parse_blob_literal(raw) {
+        values.push(Value::Blob(bytes));
+    }
+    values
+}
+
 /// O editor de checkbox do front manda "true"/"false"; no SQLite booleano é 1/0.
 fn bool_to_int(raw: &str) -> Option<i64> {
     match raw.to_ascii_lowercase().as_str() {
@@ -267,6 +282,17 @@ mod tests {
             coerce_value(Some(&rendered), "BLOB").unwrap(),
             Value::Blob(b"hi".to_vec())
         );
+    }
+
+    #[test]
+    fn a_displayed_value_leads_back_to_what_may_be_stored() {
+        let text = |raw: &str| Value::Text(raw.into());
+        assert_eq!(displayed_as("5"), [text("5"), Value::Integer(5)]);
+        assert_eq!(displayed_as("1.5"), [text("1.5"), Value::Real(1.5)]);
+        assert_eq!(displayed_as("x'0aff'"), [text("x'0aff'"), Value::Blob(vec![0x0a, 0xff])]);
+        for raw in ["07", "1.0", " 5", "abc", "", "true"] {
+            assert_eq!(displayed_as(raw), [text(raw)], "{raw:?}");
+        }
     }
 
     #[test]

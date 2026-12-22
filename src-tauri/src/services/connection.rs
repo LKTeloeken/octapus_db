@@ -128,10 +128,21 @@ impl ConnectionService {
 
     /// Fecha os adapters sem uso há mais que `max_idle` (o pool fecha as
     /// conexões quando o último comando em andamento solta o adapter).
+    ///
+    /// Um adapter com comando em andamento não está ocioso, por mais que o
+    /// comando demore: fora do cache, o `cancel_query` não o acharia. O tempo
+    /// parado dele recomeça a contar daqui.
     pub fn evict_idle(&self, max_idle: Duration) -> usize {
         let mut adapters = self.adapters.write();
         let before = adapters.len();
-        adapters.retain(|_, cached| cached.last_used.lock().elapsed() <= max_idle);
+        adapters.retain(|_, cached| {
+            // Uma referência é a do cache; as outras são de quem está usando
+            if Arc::strong_count(&cached.adapter) > 1 {
+                cached.touch();
+                return true;
+            }
+            cached.last_used.lock().elapsed() <= max_idle
+        });
         before - adapters.len()
     }
 
@@ -153,5 +164,69 @@ impl ConnectionService {
         let conn_id = ConnectionId::new(server_id, database);
         let adapters = self.adapters.read();
         adapters.get(&conn_id).and_then(|cached| cached.adapter.pool_stats())
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{DatabaseType, QueryOptions, SslMode};
+
+    fn memory_server() -> Server {
+        Server {
+            id: Some(1),
+            name: "memória".into(),
+            db_type: DatabaseType::Sqlite,
+            host: String::new(),
+            port: 0,
+            username: String::new(),
+            password: String::new(),
+            default_database: None,
+            ssl_mode: SslMode::Disable,
+            ssl_root_cert: None,
+            connection_uri: Some(":memory:".into()),
+            scope_databases: None,
+            scope_schemas: None,
+            group_id: None,
+            assistant_sample_values: false,
+            display_timezone: None,
+            created_at: 0,
+        }
+    }
+
+    /// Uma consulta mais longa que o tempo ocioso segura o adapter no cache:
+    /// sem ele o `cancel_query` não acha a conexão e não cancela nada.
+    #[tokio::test]
+    async fn an_adapter_running_a_query_is_not_evicted_and_can_be_cancelled() {
+        let service = ConnectionService::new();
+        let adapter = service.get_or_connect(&memory_server(), "main").await.unwrap();
+        // Sem contar como uso: só para encerrar a consulta se o teste falhar
+        let weak = Arc::downgrade(&adapter);
+        let run = tokio::spawn(async move {
+            let endless = "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) \
+                           SELECT count(*) FROM n";
+            let options = QueryOptions { query_id: Some("longa".into()), ..Default::default() };
+            adapter.execute_query(endless, options).await
+        });
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        // Parada há mais que o limite, pelas contas do cache
+        let evicted = service.evict_idle(Duration::from_millis(50));
+        let cached = service.get_cached(1, "main");
+        if let Some(adapter) = weak.upgrade() {
+            adapter.cancel_query("longa").await.unwrap();
+        }
+        assert_eq!(evicted, 0, "o adapter em uso saiu do cache");
+        assert!(cached.is_some(), "o cancel_query não acharia a conexão");
+        let result = tokio::time::timeout(Duration::from_secs(10), run)
+            .await
+            .expect("a consulta não foi cancelada")
+            .unwrap();
+        assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
+
+        // Solto e parado, sai como antes
+        drop(cached);
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        assert_eq!(service.evict_idle(Duration::from_millis(50)), 1);
+        assert!(service.get_cached(1, "main").is_none());
     }
 }
